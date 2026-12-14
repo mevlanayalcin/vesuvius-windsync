@@ -11,6 +11,7 @@ import pytest
 
 from vesuvius_windsync import (
     FieldConfig,
+    WindingField,
     WindingStoreData,
     cli,
     export_point_collections,
@@ -422,3 +423,61 @@ def test_store_roundtrip_vc3d_field_io_and_cli(tmp_path: Path):
         finally:
             if str(ref_dir) in sys.path:
                 sys.path.remove(str(ref_dir))
+
+
+def test_generate_vc3d_constraints_azimuthal_arcs():
+    store, umb_fn, _, _, _, _ = _make_synthetic_spiral_store(s_true=1.0, inject_defects=False, seed=31)
+    cfg = FieldConfig(
+        coarse_spacing=20.0,
+        refine_spacings=(20.0, 14.0),
+        refine_steps=(20, 20),
+        refine_batch_size=4000,
+        num_adj_pairs=6000,
+        num_multi_pairs=6000,
+        max_multi_delta=4,
+        min_voxel_count=1,
+        num_threads=2,
+    )
+    res = solve_winding_field(store, umb_fn, cfg)
+    same_cols, rel_cols = generate_vc3d_constraints(
+        res.field,
+        umb_fn,
+        num_same_collections=8,
+        num_relative_collections=6,
+    )
+    assert len(same_cols) >= 1
+    assert len(rel_cols) >= 1
+
+    finite_def = res.field.residual_defect[np.isfinite(res.field.residual_defect)]
+    def_thresh = float(np.quantile(finite_def, 0.5)) if len(finite_def) else np.inf
+    for col in same_cols.values():
+        pts_list = list(col["points"].values())
+        assert 5 <= len(pts_list) <= 48
+        pts_zyx = np.array([[p["p"][2], p["p"][1], p["p"][0]] for p in pts_list], dtype=np.float64)
+        assert np.all(np.isfinite(pts_zyx))
+        w_tot, _, th = res.field.evaluate(pts_zyx, umb_fn)
+        d_res, _ = res.field.evaluate_defect(pts_zyx)
+        assert np.all(np.isfinite(w_tot))
+        assert np.all(np.isfinite(d_res))
+        assert np.all(d_res <= def_thresh + 1e-12)
+        assert np.ptp(w_tot) <= 0.6
+        assert np.all(np.diff(th) >= -1e-6)
+
+    # Tiny-domain fallback branch: all finite, (6, 4, 4) grid gives 4 (<6) points per Z window, 20 (>=5) total across za[1:6]
+    tiny_field = WindingField(
+        w_tilde=np.full((6, 4, 4), 3.0, dtype=np.float64),
+        origin_zyx=np.array([0.0, 0.0, 0.0]),
+        span_zyx=np.array([500.0, 80.0, 80.0]),
+        s_theta=0.0,
+        curl_defect=np.zeros((2, 2, 2), dtype=np.float64),
+        residual_defect=np.zeros((2, 2, 2), dtype=np.float64),
+        coarse_origin_zyx=np.array([0.0, 0.0, 0.0]),
+        coarse_spacing=500.0,
+    )
+    flat_umb = lambda z: np.tile(np.array([[200.0, 40.0]], dtype=np.float64), (len(np.atleast_1d(z)), 1))
+    same_tiny, _ = generate_vc3d_constraints(tiny_field, flat_umb, num_same_collections=4, num_relative_collections=2)
+    assert len(same_tiny) == 1
+    tiny_pts = np.array([[p["p"][2], p["p"][1], p["p"][0]] for p in same_tiny["1"]["points"].values()], dtype=np.float64)
+    assert len(tiny_pts) == 20
+    _, _, tiny_th = tiny_field.evaluate(tiny_pts, flat_umb)
+    assert np.all(np.diff(tiny_th) >= -1e-6)
