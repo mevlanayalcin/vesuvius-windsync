@@ -725,30 +725,74 @@ def generate_vc3d_constraints(
     w_clean = w_tot[clean_mask]
     th_clean = th[clean_mask]
 
+    # Query smooth constant-(z, w) iso-winding azimuthal arcs so adjacent points satisfy |dtheta| < pi
     same_cols: dict[str, dict[str, Any]] = {}
     if len(pts_clean):
         w_min, w_max = np.percentile(w_clean, [10, 90])
         target_ws = np.unique(np.round(np.linspace(w_min, w_max, min(num_same_collections, max(1, int(w_max - w_min) + 1)))))
+        z_centers = np.linspace(float(pts_clean[:, 0].min()), float(pts_clean[:, 0].max()), 12)
+        z_half = max(36.0, 0.5 * float(field.span_zyx[0]) / max(nz - 1, 1))
         pt_id = 1
         col_i = 1
-        for tw in target_ws[:num_same_collections]:
-            near = np.flatnonzero(np.abs(w_clean - tw) <= 0.20)
-            if len(near) < 5:
-                continue
-            if len(near) > 80:
-                near = rng.choice(near, size=80, replace=False)
-            pts_dict = {}
-            for k in near:
-                pk = pts_clean[k]
-                pts_dict[str(pt_id)] = {"p": [float(pk[2]), float(pk[1]), float(pk[0])], "wind_a": None}
-                pt_id += 1
-            same_cols[str(col_i)] = {
-                "color": [0.0, 0.745, 0.627],
-                "metadata": {"winding_is_absolute": False, "source": "vesuvius-windsync"},
-                "name": f"windsync_same_wrap_{col_i}",
-                "points": pts_dict,
-            }
-            col_i += 1
+        seen_zw: set[tuple[int, int]] = set()
+        for zi in range(len(z_centers)):
+            for wi, tw in enumerate(target_ws):
+                if col_i > num_same_collections:
+                    break
+                key_zw = ((zi * 7 + wi * 3) % len(z_centers), wi)
+                if key_zw in seen_zw:
+                    continue
+                seen_zw.add(key_zw)
+                zc = z_centers[key_zw[0]]
+                near = np.flatnonzero((np.abs(w_clean - tw) <= 0.18) & (np.abs(pts_clean[:, 0] - zc) <= z_half))
+                if len(near) < 6:
+                    continue
+                ord_idx = near[np.argsort(th_clean[near])]
+                th_ord = th_clean[ord_idx]
+                # Split across large azimuthal gaps so consecutive points remain densely ordered (|dtheta| <= 0.6 rad << pi)
+                split_at = np.flatnonzero(np.diff(th_ord) > 0.6) + 1
+                arcs = np.split(ord_idx, split_at)
+                best_arc = max(arcs, key=len)
+                if len(best_arc) < 5:
+                    continue
+                if len(best_arc) > 48:
+                    sel = np.linspace(0, len(best_arc) - 1, 48, dtype=int)
+                    best_arc = best_arc[sel]
+                pts_dict = {}
+                for k in best_arc:
+                    pk = pts_clean[k]
+                    pts_dict[str(pt_id)] = {"p": [float(pk[2]), float(pk[1]), float(pk[0])], "wind_a": None}
+                    pt_id += 1
+                same_cols[str(col_i)] = {
+                    "color": [0.0, 0.745, 0.627],
+                    "metadata": {"winding_is_absolute": False, "source": "vesuvius-windsync"},
+                    "name": f"windsync_same_wrap_{col_i}",
+                    "points": pts_dict,
+                }
+                col_i += 1
+            if col_i > num_same_collections:
+                break
+        # Fallback if tight Z slicing yielded too few collections on tiny synthetic domains
+        if col_i == 1:
+            for tw in target_ws[:num_same_collections]:
+                near = np.flatnonzero(np.abs(w_clean - tw) <= 0.22)
+                if len(near) < 5:
+                    continue
+                ord_idx = near[np.argsort(th_clean[near])]
+                if len(ord_idx) > 48:
+                    ord_idx = ord_idx[np.linspace(0, len(ord_idx) - 1, 48, dtype=int)]
+                pts_dict = {}
+                for k in ord_idx:
+                    pk = pts_clean[k]
+                    pts_dict[str(pt_id)] = {"p": [float(pk[2]), float(pk[1]), float(pk[0])], "wind_a": None}
+                    pt_id += 1
+                same_cols[str(col_i)] = {
+                    "color": [0.0, 0.745, 0.627],
+                    "metadata": {"winding_is_absolute": False, "source": "vesuvius-windsync"},
+                    "name": f"windsync_same_wrap_{col_i}",
+                    "points": pts_dict,
+                }
+                col_i += 1
 
     # Query smooth radial spokes from the umbilicus across clean Z planes for exact integer-wrap chains
     rel_cols: dict[str, dict[str, Any]] = {}

@@ -1,0 +1,317 @@
+{
+  "summary": {
+    "num_configs": 13,
+    "rw_mae_min": 0.4219392437348406,
+    "rw_mae_max": 0.437022077037645,
+    "rw_exact_min": 0.7105976586568084,
+    "rw_exact_max": 0.7246457178065311,
+    "abs_mae_min": 0.35117275200715387,
+    "abs_mae_max": 0.43813665285238546
+  },
+  "variants": {
+    "baseline_default": {
+      "overrides": {},
+      "total_seconds": 343.6281430795789,
+      "rw_coverage": 0.9976028028766365,
+      "rw_exact_round_acc": 0.7199630314232902,
+      "rw_within_1_acc": 0.9647566235366605,
+      "rw_mae_cont": 0.4271179474417333,
+      "rw_pearson_r": 0.9985369455279576,
+      "rw_slope": 1.020833212696957,
+      "abs_mae_cont": 0.40168878384937445,
+      "abs_pearson_r": 0.9994442944554454,
+      "same_median_dev": 0.2111352448927164,
+      "same_within_0_5_frac": 0.816372130814544,
+      "eval_fibers_median_drift_1k": 0.329266996534083,
+      "purified_crossings": 22667053,
+      "rays_reoriented": 1375
+    },
+    "reg_0.5x": {
+      "overrides": {
+        "refine_reg_weights": [
+          0.01,
+          0.005,
+          0.004
+        ]
+      },
+      "total_seconds": 340.4802462835796,
+      "rw_coverage": 0.9976028028766365,
+      "rw_exact_round_acc": 0.7246457178065311,
+      "rw_within_1_acc": 0.9661121380160197,
+      "rw_mae_cont": 0.4219392437348406,
+      "rw_pearson_r": 0.9985657508273793,
+      "rw_slope": 1.0202184270067343,
+      "abs_mae_cont": 0.41343530715405236,
+      "abs_pearson_r": 0.9994265872286646,
+      "same_median_dev": 0.20559468101471623,
+      "same_within_0_5_frac": 0.8210440788137314,
+      "eval_fibers_median_drift_1k": 0.3237929876090453,
+      "purified_crossings": 22668626,
+      "rays_reoriented": 1378
+    },
+    "reg_2.0x": {
+      "overrides": {
+        "refine_reg_weights": [
+          0.04,
+          0.02,
+          0.016
+        ]
+      },
+      "total_seconds": 341.38072854839265,
+      "rw_coverage": 0.9976028028766365,
+      "rw_exact_round_acc": 0.714664202094886,
+      "rw_within_1_acc": 0.9593961799137399,
+      "rw_mae_cont": 0.437022077037645,
+      "rw_pearson_r": 0.9984625222666724,
+      "rw_slope": 1.02158753040351,
+      "abs_mae_cont": 0.37793941542539333,
+      "abs_pearson_r": 0.9994686499925184,
+      "same_median_dev": 0.2207308371288832,
+      "same_within_0_5_frac": 0.7911842372537071,
+      "eval_fibers_median_drift_1k": 0.33367158489205695,
+      "purified_crossings": 22664060,
+      "rays_reoriented": 1371
+    },
+    "huber_0.5x": {
+      "overrides": {
+        "huber_delta": 0.175
+      },
+      "total_seconds": 280.9082694388926,
+      "rw_coverage": 0.9976028028766365,
+      "rw_exact_round_acc": 0.7164510166358595,
+      "rw_within_1_acc": 0.9598890942698706,
+      "rw_mae_cont": 0.43489594377446217,
+      "rw_pearson_r": 0.9984754231297648,
+      "rw_slope": 1.0215978913366273,
+      "abs_mae_cont": 0.3875071746319676,
+      "abs_pearson_r": 0.9994480042342152,
+      "same_median_dev": 0.2211345774882858,
+      "same_within_0_5_frac": 0.7881373146455414,
+      "eval_fibers_median_drift_1k": 0.33715743228769446,
+      "purified_crossings": 22661538,
+      "rays_reoriented": 1376
+    },
+    "huber_2.0x": {
+      "overrides": {
+        "huber_delta": 0.7
+      },
+      "total_seconds": 250.13453982304782,
+      "rw_coverage": 0.9976028028766365,
+      "rw_exact_round_acc": 0.7173752310536045,
+      "rw_within_1_acc": 0.9652495378927911,
+      "rw_mae_cont": 0.42710350191380536,
+      "rw_pearson_r": 0.99855198148523,
+      "rw_slope": 1.0206593628825014,
+      "abs_mae_cont": 0.4051752855384885,
+      "abs_pearson_r": 0.9994277987264861,
+      "same_median_dev": 0.2095927042629171,
+      "same_within_0_5_frac": 0.8153564899451554,
+      "eval_fibers_median_drift_1k": 0.3237902674356285,
+      "purified_crossings": 22669862,
+      "rays_reoriented": 1378
+    },
+    "lr_0.5x": {
+      "overrides": {
+        "refine_lrs": [
+          0.05,
+          0.03,
+          0.02
+        ]
+      },
+      "total_seconds": 282.6126280822791,
+      "rw_coverage": 0.9976028028766365,
+      "rw_exact_round_acc": 0.7119531731361676,
+      "rw_within_1_acc": 0.9599507085643869,
+      "rw_mae_cont": 0.435716362265717,
+      "rw_pearson_r": 0.9985001675300644,
+      "rw_slope": 1.0216087238589873,
+      "abs_mae_cont": 0.43813665285238546,
+      "abs_pearson_r": 0.9993939137100459,
+      "same_median_dev": 0.20514736148243173,
+      "same_within_0_5_frac": 0.8090595165549461,
+      "eval_fibers_median_drift_1k": 0.33015995260238185,
+      "purified_crossings": 22663072,
+      "rays_reoriented": 1368
+    },
+    "lr_2.0x": {
+      "overrides": {
+        "refine_lrs": [
+          0.2,
+          0.12,
+          0.08
+        ]
+      },
+      "total_seconds": 265.57406349945813,
+      "rw_coverage": 0.9976028028766365,
+      "rw_exact_round_acc": 0.7132470733210104,
+      "rw_within_1_acc": 0.9674060382008626,
+      "rw_mae_cont": 0.4311037262346016,
+      "rw_pearson_r": 0.9985576257399045,
+      "rw_slope": 1.0212975124750308,
+      "abs_mae_cont": 0.3742397165870634,
+      "abs_pearson_r": 0.9994876503911264,
+      "same_median_dev": 0.2219276771980816,
+      "same_within_0_5_frac": 0.8098720292504571,
+      "eval_fibers_median_drift_1k": 0.3321567673517267,
+      "purified_crossings": 22670565,
+      "rays_reoriented": 1388
+    },
+    "coarse_spacing_48": {
+      "overrides": {
+        "coarse_spacing": 48.0
+      },
+      "total_seconds": 432.1880664047785,
+      "rw_coverage": 0.9976028028766365,
+      "rw_exact_round_acc": 0.7125693160813309,
+      "rw_within_1_acc": 0.9632778804682687,
+      "rw_mae_cont": 0.43676052237735347,
+      "rw_pearson_r": 0.9984489696675474,
+      "rw_slope": 1.0215052807888463,
+      "abs_mae_cont": 0.35117275200715387,
+      "abs_pearson_r": 0.9994608026160117,
+      "same_median_dev": 0.2057943662712205,
+      "same_within_0_5_frac": 0.8224032586558044,
+      "eval_fibers_median_drift_1k": 0.3281992739008326,
+      "purified_crossings": 22659856,
+      "rays_reoriented": 1352
+    },
+    "coarse_spacing_80": {
+      "overrides": {
+        "coarse_spacing": 80.0
+      },
+      "total_seconds": 240.76965907774866,
+      "rw_coverage": 0.9976028028766365,
+      "rw_exact_round_acc": 0.7105976586568084,
+      "rw_within_1_acc": 0.958102279728897,
+      "rw_mae_cont": 0.4340256934559495,
+      "rw_pearson_r": 0.9985280980238669,
+      "rw_slope": 1.0218252140418382,
+      "abs_mae_cont": 0.42491899157967433,
+      "abs_pearson_r": 0.9994674461031434,
+      "same_median_dev": 0.21009913361874055,
+      "same_within_0_5_frac": 0.8041237113402062,
+      "eval_fibers_median_drift_1k": 0.3407165965269761,
+      "purified_crossings": 22667059,
+      "rays_reoriented": 1363
+    },
+    "refine_finer_16": {
+      "overrides": {
+        "refine_spacings": [
+          64.0,
+          32.0,
+          16.0
+        ],
+        "refine_steps": [
+          80,
+          80,
+          90
+        ],
+        "refine_lrs": [
+          0.1,
+          0.06,
+          0.04
+        ],
+        "refine_reg_weights": [
+          0.02,
+          0.01,
+          0.008
+        ],
+        "refine_reg_every": [
+          1,
+          2,
+          4
+        ]
+      },
+      "total_seconds": 350.73095682961866,
+      "rw_coverage": 0.9976028028766365,
+      "rw_exact_round_acc": 0.718607516943931,
+      "rw_within_1_acc": 0.9630314232902033,
+      "rw_mae_cont": 0.4300287902295377,
+      "rw_pearson_r": 0.9985257164700905,
+      "rw_slope": 1.021130065236677,
+      "abs_mae_cont": 0.40097717492430957,
+      "abs_pearson_r": 0.9994240378261555,
+      "same_median_dev": 0.21514962935027881,
+      "same_within_0_5_frac": 0.8108876701198456,
+      "eval_fibers_median_drift_1k": 0.3297385994998806,
+      "purified_crossings": 22665545,
+      "rays_reoriented": 1373
+    },
+    "refine_coarser_32": {
+      "overrides": {
+        "refine_spacings": [
+          64.0,
+          32.0
+        ],
+        "refine_steps": [
+          80,
+          80
+        ],
+        "refine_lrs": [
+          0.1,
+          0.06
+        ],
+        "refine_reg_weights": [
+          0.02,
+          0.01
+        ],
+        "refine_reg_every": [
+          1,
+          2
+        ]
+      },
+      "total_seconds": 195.00570530910045,
+      "rw_coverage": 0.9976028028766365,
+      "rw_exact_round_acc": 0.7174984596426371,
+      "rw_within_1_acc": 0.9619839802834258,
+      "rw_mae_cont": 0.43276418939169753,
+      "rw_pearson_r": 0.9985163413948858,
+      "rw_slope": 1.0213201905246652,
+      "abs_mae_cont": 0.39369659570439136,
+      "abs_pearson_r": 0.9994519330545771,
+      "same_median_dev": 0.21937539832407538,
+      "same_within_0_5_frac": 0.8076376193378022,
+      "eval_fibers_median_drift_1k": 0.32785010671925535,
+      "purified_crossings": 22667199,
+      "rays_reoriented": 1375
+    },
+    "split_thresh_0.50": {
+      "overrides": {
+        "interval_residual_threshold": 0.5
+      },
+      "total_seconds": 257.04053928423673,
+      "rw_coverage": 0.9976028028766365,
+      "rw_exact_round_acc": 0.7199630314232902,
+      "rw_within_1_acc": 0.9647566235366605,
+      "rw_mae_cont": 0.4271179474417333,
+      "rw_pearson_r": 0.9985369455279576,
+      "rw_slope": 1.020833212696957,
+      "abs_mae_cont": 0.40168878384937445,
+      "abs_pearson_r": 0.9994442944554454,
+      "same_median_dev": 0.2111352448927164,
+      "same_within_0_5_frac": 0.816372130814544,
+      "eval_fibers_median_drift_1k": 0.329266996534083,
+      "purified_crossings": 22639203,
+      "rays_reoriented": 1375
+    },
+    "split_thresh_0.80": {
+      "overrides": {
+        "interval_residual_threshold": 0.8
+      },
+      "total_seconds": 254.2997218845412,
+      "rw_coverage": 0.9976028028766365,
+      "rw_exact_round_acc": 0.7199630314232902,
+      "rw_within_1_acc": 0.9647566235366605,
+      "rw_mae_cont": 0.4271179474417333,
+      "rw_pearson_r": 0.9985369455279576,
+      "rw_slope": 1.020833212696957,
+      "abs_mae_cont": 0.40168878384937445,
+      "abs_pearson_r": 0.9994442944554454,
+      "same_median_dev": 0.2111352448927164,
+      "same_within_0_5_frac": 0.816372130814544,
+      "eval_fibers_median_drift_1k": 0.329266996534083,
+      "purified_crossings": 22677987,
+      "rays_reoriented": 1375
+    }
+  }
+}

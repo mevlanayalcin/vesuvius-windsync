@@ -88,7 +88,22 @@ On `644 / 645` auto-traced fibers in `eval_fibers/` (scaled `0.25x` from `2.4 um
 ### 4. Compute Footprint & Upstream Drop-In Parity
 - **Hardware & Runtime (7 shards, `22.71M` crossings):** `197.54s` solve (`Stage 1: 57.88s`, `Stage 2: 116.64s`, `Stage 3: 15.20s`; `4:04.15` total CLI including 7-shard SHA256 serialization, VC3D export, evaluation JSON, and 300-DPI PNGs) using dual-socket Intel Xeon 6767P (128 cores / 256 threads, run with `--num-threads 32`, zero GPU).
 - **Peak Memory (RSS):** `5.73 GiB` (`6,005,172 KB`).
-- **Purified Store Parity & VC3D Export:** Exported 7-shard store (`1,154,131` rays, `22,667,053` crossings; `1,375` rays re-oriented; `46,011` intervals split) passed upstream `WindingInferenceStore(..., verify=True)` and sampled `sample_adjacent(1024)` / `sample_relative(1024, 1, 10)` returning `(1024, 2, 3)` finite `"points"` and `(1024,)` finite `"target"` tensors; exported `62` `same_windings` (`4,951` pts) and `120` `relative_windings` (`3,344` pts) VC3D collections (`vc_pointcollections_json_version == "1"`, `uint64` IDs, `from_json` fields verified against upstream `ScrollPrize/villa/volume-cartographer/core/src/PointCollections.cpp::loadFromJSON`, and `residual_defect <= Q50` checked by `scripts/verify_upstream_parity.py`; not compiled/loaded in the C++ VC3D GUI binary).
+- **Purified Store Parity & VC3D Export:** Exported 7-shard store (`1,154,131` rays, `22,667,053` crossings; `1,375` rays re-oriented; `46,011` intervals split) passed upstream `WindingInferenceStore(..., verify=True)` and sampled `sample_adjacent(1024)` / `sample_relative(1024, 1, 10)` returning `(1024, 2, 3)` finite `"points"` and `(1024,)` finite `"target"` tensors; exported `same_windings` (azimuthally ordered constant-`(z, w)` arcs) and `relative_windings` VC3D collections (`vc_pointcollections_json_version == "1"`, `uint64` IDs, `from_json` fields verified against upstream `ScrollPrize/villa/volume-cartographer/core/src/PointCollections.cpp::loadFromJSON`, and `residual_defect <= Q50` checked by `scripts/verify_upstream_parity.py`; not compiled/loaded in the C++ VC3D GUI binary).
+
+### 5. Controlled Downstream `ScrollPrize/villa/spiral-fitting` Multi-Seed A/B (`PHercParis4`)
+Evaluated on **100% unmodified** [`ScrollPrize/villa/spiral-fitting/fit_spiral.py`](https://github.com/ScrollPrize/villa/tree/main/spiral-fitting) (`0c304346`, `z=[8500, 17000)`, `4,000` training steps, `3` paired seeds `0, 1, 2`, AMD Instinct MI250X, **`0` NaN/non-finite gradient steps across all 9 runs**) with **all human supervision disabled** (`input_use_verified_patches=false`, `input_use_fibers=false`, `input_use_tracks=false`, `input_use_pcl_*=false`, `input_use_gradient_magnitude=false`), and evaluated against **all 5 strictly held-out human/automatic benchmarks** via `scripts/eval_spiral_checkpoint.py` (`results/phercparis4_downstream_ab.json`):
+
+| Arm (3 Seeds: `0, 1, 2`) | Opt Time | RW MAE ↓ (14.7k pairs) | RW Exact (`±0.5`) ↑ | RW Within ±1 ↑ | RW `>15` Wrap MAE ↓ | `abs_winding` MAE ↓ (51 pts) | Same-Wind Med `|ΔW|` ↓ (73.7k pairs) | Same `≤0.5` ↑ | Fiber Drift `/1k vx` ↓ (618 fibers) | `verified_patches_100226` Strict Area ↑ (361 ROI) | `verified_patches_100226` Splicing Area ↑ |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **Raw Inference** (`fit_spiral.py`) | `35.3m` | `1.200 ± 0.005` | `41.98%` | `72.73%` | `2.580` | `0.545` | `1.432` | `26.39%` | `1.340` | `12.15%` (`1.7` patches) | `18.29%` (`21.3` patches) |
+| **Purified Store** (`fit_spiral.py`) | `34.8m` | `1.201 ± 0.010` | `41.98%` | `72.65%` | `2.584` | `0.557` | `1.412` (`-1.4%`) | `27.19%` | `1.323` (`-1.2%`) | `12.01%` (`1.7` patches) | `18.15%` (`20.7` patches) |
+| **WindSync 3D Field** (`WindingFieldSupervision` + Purified) | `39.7m` (`+12.5%`) | **`0.774 ± 0.003`** (**`-35.5%`**) | **`57.19%`** (**`+15.2 pp`**) | **`87.95%`** (**`+15.2 pp`**) | **`1.507`** (**`-41.6%`**) | **`0.518`** (**`-4.9%`**) | **`0.380`** (**`-73.5%`**, `3.77×`) | **`58.81%`** (**`2.23×`**) | **`0.827`** (**`-38.3%`**) | **`25.04%`** (`7.3` patches, **`2.06×`**) | **`37.34%`** (`50.7` patches, **`2.04×`**) |
+
+Why Stage-3 purification alone moves `same_windings`/`eval_fibers` slightly (`-1.4%`/`-1.2%`) while leaving `RW MAE` near `1.20`: upstream `fit_spiral.py` uses Huber loss (`delta = 0.5`) along **single 1D rays**, so fixing the `0.12%` globally inverted rays (`1,375`) cannot overcome missing cross-ray supervision. Injecting continuous 3D cross-ray and cross-Z winding-difference supervision from `winding_field.npz` via `vesuvius_windsync.torch_supervision.WindingFieldSupervision` (`scripts/run_fit_with_windsync.py`, sampling `24k` near-Z + `24k` global 3D low-defect pairs per step with exact shell-boundary masking) resolves cross-ray phase ambiguity across all 5 untouched benchmarks.
+
+### 6. Untouched `verified_patches_100226` Evaluation & 13-Config Sensitivity Audit
+- **Untouched Human Verified Patches (`scripts/eval_verified_patches.py`, `results/phercparis4_verified_patches_eval.json`):** Evaluating on a stratified `500`-patch draw (`426` inside solved Z domain, `985,074` vertices, `83.55%` mean domain coverage) gives median within-patch unwrapped `std = 0.349` wraps (`patch_within_0p50_mean_frac = 78.4%`, `50.5%` of patches with `std <= 0.35`). Across raw shards vs Stage-3 purified shards, inter-ray sign-flip conflicts drop **`-33.2%`** (`3.31 -> 2.21` per `10,000` multi-ray patch-pair observations; `36,212` raw / `36,137` purified obs).
+- **Hyperparameter Sensitivity (`scripts/run_sensitivity.py`, `results/phercparis4_sensitivity.json`):** Varying `refine_reg_weights` (`0.5×`/`2.0×`), `huber_delta` (`0.5×`/`2.0×`), `refine_lrs` (`0.5×`/`2.0×`), `coarse_spacing` (`48`/`64`/`80`), `refine_spacings` (`16`/`24`/`32`), and `interval_residual_threshold` (`0.50`/`0.65`/`0.80`) across **`13`** configurations holds `RW MAE` inside **`0.4219–0.4370`** (`0.4271` default) and `RW Exact` inside **`71.06%–72.46%`** (`72.00%` default).
 
 ---
 
@@ -97,6 +112,10 @@ On `644 / 645` auto-traced fibers in `eval_fibers/` (scaled `0.25x` from `2.4 um
 | Whole-Scroll Winding Field & Defect Atlas | Quantitative Benchmarks |
 | :---: | :---: |
 | ![Winding Field Slices](assets/phercparis4_winding_field_slices.png) | ![Benchmarks](assets/phercparis4_benchmarks.png) |
+
+| Downstream `fit_spiral.py` 3-Seed A/B (`4,000` Steps) | Sensitivity Sweep & Untouched Verified Patches |
+| :---: | :---: |
+| ![Downstream Multi-Seed A/B](assets/downstream_ab_comparison.png) | ![Verified Patches and Sensitivity](assets/verified_patches_and_sensitivity.png) |
 
 ![Same-Windings Consistency and Interval Residuals](assets/phercparis4_same_windings_consistency.png)
 
@@ -142,10 +161,23 @@ res_rms, curl_mag = field.evaluate_defect(pts_zyx)
 dw_pair = field.predict_relative(pts_zyx[:1], pts_zyx[1:], umb)
 ```
 
-In `ScrollPrize/villa/spiral-fitting`, point `--winding-inference-dir` directly at `./outputs/phercparis4/purified_winding_inference`:
+In `ScrollPrize/villa/spiral-fitting`, point `--winding-inference-dir` directly at `./outputs/phercparis4/purified_winding_inference`, or supervise an unmodified `fit_spiral.py` run with continuous 3D pairs from `winding_field.npz` using `vesuvius_windsync.torch_supervision.WindingFieldSupervision` / `scripts/run_fit_with_windsync.py`:
+
+```bash
+python scripts/run_fit_with_windsync.py \
+  --windsync-field ./outputs/phercparis4/winding_field.npz \
+  --windsync-umbilicus ./data/PHercParis4/umbilicus.json \
+  --spiral-fitting-dir /path/to/villa/spiral-fitting \
+  --inputs ./configs/inputs_purified.json \
+  --object-store ./data/phercparis4_base.vcobj \
+  --cache ./cache
+```
+
+Or use `WindingInferenceStore` / `WindingFieldSupervision` directly in Python:
 
 ```python
 from winding_supervision import WindingInferenceStore
+from vesuvius_windsync.torch_supervision import WindingFieldSupervision
 
 store = WindingInferenceStore(
     "./outputs/phercparis4/purified_winding_inference",
@@ -153,6 +185,7 @@ store = WindingInferenceStore(
     verify=True,
     z_to_umbilicus_yx=umb,
 )
+sup = WindingFieldSupervision("./outputs/phercparis4/winding_field.npz", "./data/PHercParis4/umbilicus.json", device="cuda")
 ```
 
 ---
