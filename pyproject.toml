@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vesuvius-windsync"
+version = "0.1.0"
+description = "Zero-GPU Helmholtz-Hodge 3D winding potential solver, topological defect atlas, and automatic VC3D constraint generator for Vesuvius Challenge Herculaneum scroll unwrapping"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "matplotlib>=3.7",
+    "torch>=2.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4"]
+
+[project.scripts]
+windsync = "vesuvius_windsync.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["vesuvius_windsync*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
