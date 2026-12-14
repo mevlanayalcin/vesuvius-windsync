@@ -5,5 +5,6 @@ __pycache__/
 *.egg-info/
 reference/
 outputs/
+data/
 *.npz
 *.npy

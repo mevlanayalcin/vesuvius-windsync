@@ -2,16 +2,13 @@
 from __future__ import annotations
 
 import json
-import sys
 import time
 from pathlib import Path
 
 import numpy as np
 from scipy.spatial import cKDTree
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "reference"))
-from umbilicus import json_umbilicus_z_to_yx
-from winding_supervision import ray_orientation
+from vesuvius_windsync import load_umbilicus
 
 DATA = Path(__import__("os").environ.get("PHercParis4_DIR", "./data/PHercParis4"))
 t0 = time.perf_counter()
@@ -46,10 +43,9 @@ lengths = np.diff(off)
 ray_idx = np.repeat(np.arange(n_rays, dtype=np.int32), lengths)
 c_zyx = (origin[ray_idx] + ct[:, None] * step[ray_idx]).astype(np.float32)
 
-umb_fn = json_umbilicus_z_to_yx(str(DATA / "umbilicus.json"))
-orient_base = ray_orientation(origin, step, ct, off, umb_fn)
+umb_fn = load_umbilicus(str(DATA / "umbilicus.json"))
 
-# Compute trend distribution identically to winding_supervision.ray_orientation
+# Compute trend distribution identically to winding_supervision.ray_orientation (INWARD_RAY_TREND = -0.5)
 first = off[:-1]
 last = off[1:] - 1
 step_norm = np.linalg.norm(step, axis=-1)
@@ -61,6 +57,7 @@ r_first = _rad(origin + ct[first, None] * step)
 r_last = _rad(origin + ct[last, None] * step)
 span = np.maximum((ct[last] - ct[first]) * step_norm, 1e-9)
 trend = (r_last - r_first) / span
+orient_base = np.where(trend < -0.5, -1.0, 1.0)
 print("Ray step norm percentiles (p5,p50,p95):", np.percentile(step_norm, [5, 50, 95]))
 print("Ray lengths (crossings/ray) percentiles (min,p10,p50,p90,max):", np.percentile(lengths, [0, 10, 50, 90, 100]))
 print(
@@ -198,7 +195,7 @@ for rad_thr in (4.0, 6.0, 8.0, 12.0):
             f"[RW r<={rad_thr:4.1f}] human_pairs={len(be):,} (all_ray_hits={len(ee):,}): "
             f"exact={100*np.mean(np.abs(be)<0.5):.2f}% (all={100*np.mean(np.abs(ee)<0.5):.2f}%), "
             f"within1={100*np.mean(np.abs(be)<=1.5):.2f}%, MAE={np.mean(np.abs(be)):.3f}, "
-            f"catastrophic(|e|>=2)={100*np.mean(np.abs(be)>=1.5):.2f}%, "
+            f"large_err(|e|>=1.5)={100*np.mean(np.abs(be)>=1.5):.2f}%, "
             f"sign_flip(|true|>=2)={100*sf_best:.2f}% (all={100*sf_all:.2f}%, ambig_exact={100*np.mean(np.abs(ee[ambig])<0.5) if np.any(ambig) else -1:.2f}%)"
         )
 
@@ -275,7 +272,7 @@ sizes = ends - starts
 multi = np.flatnonzero((sizes >= 2) & (sizes <= 16))
 print(f"5x5x5 voxel cells total={len(starts):,}, multi-crossing cells (2..16)={len(multi):,}")
 
-# Build ray co-visitations via sampling up to 200,000 multi-crossing cells (fast exact probe)
+# Build ray co-visitations via sampling up to 250,000 multi-crossing cells (fast exact probe)
 rng = np.random.default_rng(42)
 pick = multi if len(multi) <= 250_000 else rng.choice(multi, size=250_000, replace=False)
 pairs_dict = {}  # (r_lo, r_hi) -> list of (l_lo, l_hi)

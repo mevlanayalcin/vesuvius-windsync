@@ -195,7 +195,7 @@ def test_stage1_chirality_and_length_weighted_slope():
         wrong_mae = float(np.mean(np.abs((w_w[ok_w] + sh_w) - w_gt[ok_w])))
         assert wrong_mae > abs_mae * 1.5
 
-        # Stage 2 removes Stage 1 oblique-ray cos^2 shrinkage completely
+        # Stage 2 reduces Stage 1 oblique-ray cos^2 shrinkage
         s2_cfg = FieldConfig(
             coarse_spacing=16.0,
             refine_spacings=(16.0, 12.0),
@@ -290,6 +290,21 @@ def test_full_pipeline_defects_rescue_and_accuracy():
             assert float(np.mean(np.abs(dw_pur - dw_true_iv))) < 0.35
             matched_rays += 1
         assert matched_rays == len(expected_rays), f"Only {matched_rays}/{len(expected_rays)} {kind} flipped rays survived in purified store"
+
+    # Verify every surviving purified ray/segment has consistent sign polarity against w_true_fn
+    for r_id in range(res.purified_store.num_rays):
+        c0, c1 = int(res.purified_store.offsets[r_id]), int(res.purified_store.offsets[r_id + 1])
+        p_seg = pur_pos[c0:c1].astype(np.float64)
+        l_seg = res.purified_store.crossing_level[c0:c1].astype(np.float64)
+        dw_seg = pur_sign[r_id] * (l_seg[-1] - l_seg[0])
+        dy, dx = p_seg[:, 1] - 150.0, p_seg[:, 2] - 150.0
+        th_u = np.unwrap(np.arctan2(dy, dx))
+        r_seg = np.hypot(dy, dx)
+        d_loc = 13.0 + 0.6 * np.sin(0.05 * p_seg[:, 0])
+        w_unwrapped = (r_seg - 20.0) / d_loc + (th_u / (2.0 * np.pi))
+        dw_gt = float(w_unwrapped[-1] - w_unwrapped[0])
+        if abs(dw_gt) >= 1.0 and abs(dw_seg) >= 1.0:
+            assert dw_seg * dw_gt > 0.0, f"Purified ray/segment {r_id} has inverted sign (dw_seg={dw_seg}, dw_gt={dw_gt:.2f})"
 
 
 def test_store_roundtrip_vc3d_field_io_and_cli(tmp_path: Path):

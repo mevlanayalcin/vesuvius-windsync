@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field as dc_field
+from pathlib import Path
 import time
 from typing import Any, Callable
 
@@ -640,14 +641,30 @@ def purify_store_with_field(
         else:
             starts = np.concatenate([[0], breaks + 1])
             ends = np.concatenate([breaks + 1, [len(t_arr)]])
+            parent_sign = 1.0 if (ray_flip_mask[r] and abs(float(trend[r])) < 0.499) else float(sign_r[r])
+            stp64 = stp.astype(np.float64)
+            stp_norm = float(np.linalg.norm(stp64))
+            orig64 = orig.astype(np.float64)
             for sa, sb in zip(starts, ends):
                 if sb - sa < 2:
                     continue
+                p_seg = np.stack([
+                    orig64 + float(t_arr[sa]) * stp64,
+                    orig64 + float(t_arr[sb - 1]) * stp64,
+                ], axis=0)
+                u_seg = np.asarray(umbilicus_fn(p_seg[:, 0]), dtype=np.float64)
+                if u_seg.ndim == 1:
+                    u_seg = u_seg[None, :]
+                r_seg = np.linalg.norm(p_seg[:, 1:] - u_seg, axis=-1)
+                seg_span = max(float(t_arr[sb - 1] - t_arr[sa]) * stp_norm, 1e-9)
+                seg_trend = float((r_seg[1] - r_seg[0]) / seg_span)
+                seg_sign = -1.0 if seg_trend < INWARD_RAY_TREND else 1.0
+                seg_lvls = l_arr[sa:sb] if seg_sign == parent_sign else (-l_arr[sa:sb].astype(np.int32)).astype(np.int16)
                 new_origins.append(orig)
                 new_steps.append(stp)
                 new_seeds.append(seed)
                 new_ts.append(t_arr[sa:sb])
-                new_lvls.append(l_arr[sa:sb])
+                new_lvls.append(seg_lvls)
                 new_offsets.append(new_offsets[-1] + int(sb - sa))
 
     purified = WindingStoreData(

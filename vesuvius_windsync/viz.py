@@ -124,7 +124,7 @@ def plot_benchmarks(
     ax.scatter(aw_gt, aw_p, s=36, c="#0284c7", alpha=0.88, edgecolors="white", linewidths=0.5)
     lo, hi = float(aw_gt.min()) - 2, float(aw_gt.max()) + 2
     ax.plot([lo, hi], [lo, hi], "--", color="#dc2626", linewidth=1.4, label="Identity (y = x)")
-    ax.set_title(f"(a) Absolute Winding (n={int(ok_aw.sum())}/{len(aw_gt)}, MAE={aw_ev['mae_cont']:.3f}, r={aw_ev['pearson_r']:.5f})", fontsize=10.5)
+    ax.set_title(f"(a) Absolute Winding (n={int(ok_aw.sum())}/{len(aw_t_arr)}, MAE={aw_ev['mae_cont']:.3f}, r={aw_ev['pearson_r']:.5f})", fontsize=10.5)
     ax.set_xlabel("Human Absolute Winding (wind_a)")
     ax.set_ylabel("Predicted Continuous Winding + Shift")
     ax.legend(loc="upper left", framealpha=0.9)
