@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 
 from vesuvius_windsync.eval import evaluate_field_benchmarks
@@ -24,10 +25,10 @@ def main(argv: list[str] | None = None) -> int:
     geom = _extract_ray_intervals(store, umb)
 
     variants = [
-        ("stage1_naive_cw", "naive", "cw"),
-        ("stage1_lw_cw", "length_weighted", "cw"),
-        ("stage1_lw_none", "length_weighted", "none"),
-        ("stage1_lw_ccw", "length_weighted", "ccw"),
+        ("stage1_naive_s_pos1", "naive", 1.0),
+        ("stage1_lw_s_pos1", "length_weighted", 1.0),
+        ("stage1_lw_s_0", "length_weighted", 0.0),
+        ("stage1_lw_s_neg1", "length_weighted", -1.0),
     ]
     report: dict[str, dict] = {}
     for name, est, sense in variants:
@@ -56,10 +57,20 @@ def main(argv: list[str] | None = None) -> int:
             "same_within_1_0_frac": float(sw["within_1_0_frac"]),
         }
 
+    def _json_sanitize(obj: object) -> object:
+        if isinstance(obj, float):
+            return obj if math.isfinite(obj) else None
+        if isinstance(obj, dict):
+            return {k: _json_sanitize(v) for k, v in obj.items()}
+        if isinstance(obj, (list, tuple)):
+            return [_json_sanitize(v) for v in obj]
+        return obj
+
+    sanitized = _json_sanitize(report)
     out = Path(args.out_json)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(report, indent=2) + "\n")
-    print(json.dumps(report, indent=2))
+    out.write_text(json.dumps(sanitized, indent=2, allow_nan=False) + "\n")
+    print(json.dumps(sanitized, indent=2, allow_nan=False))
     return 0
 
 

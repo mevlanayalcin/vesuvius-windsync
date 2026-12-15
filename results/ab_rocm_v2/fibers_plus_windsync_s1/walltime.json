@@ -1,0 +1,6 @@
+{
+  "arm": "fibers_plus_windsync",
+  "seed": 1,
+  "train_seconds": 3691,
+  "eval_seconds": 116
+}

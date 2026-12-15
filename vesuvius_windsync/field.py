@@ -34,7 +34,7 @@ class FieldConfig:
     refine_reg_weights: tuple[float, ...] = (0.02, 0.01, 0.008)
     refine_reg_every: tuple[int, ...] = (1, 2, 4)
     refine_batch_size: int = 250_000
-    s_theta: float | str = "cw"
+    s_theta: float | str = "auto"
     gradient_estimator: str = "length_weighted"
     huber_delta: float = 0.35
     num_adj_pairs: int = 3_000_000
@@ -54,12 +54,26 @@ class FieldConfig:
 
 
 def _resolve_s_theta(spec: float | str, c_harm: float | None = None) -> float:
+    """Resolve branch-cut circulation sign ``s_theta`` in ``W = w_tilde + s_theta * theta/(2*pi)``.
+
+    In image ``(z, y, x)`` coordinates (``theta = atan2(y - y_umb, x - x_umb)``),
+    upstream ``ScrollPrize/villa`` defines shifted winding ``r/dr - theta_spiral/(2*pi)``.
+    For clockwise outward scrolls (``cw``, where ``dr/dtheta > 0``, e.g. PHercParis4),
+    ``theta_spiral = +theta`` gives ``s_theta = -1.0``. For anticlockwise outward
+    scrolls (``acw`` / ``ccw``, where ``villa`` horizontally flips ``x_spiral = -x`` so
+    ``theta_spiral = pi - theta``, e.g. PHerc0332), the sign flips to ``s_theta = +1.0``.
+    Numeric literals ``"+1"`` / ``"1"`` and ``"-1"`` keep their direct arithmetic signs.
+    """
     if isinstance(spec, (int, float)):
         return float(spec)
     key = str(spec).strip().lower()
-    if key in ("cw", "+1", "1"):
+    if key == "cw":
+        return -1.0
+    if key in ("ccw", "acw"):
         return 1.0
-    if key in ("ccw", "-1"):
+    if key in ("+1", "1"):
+        return 1.0
+    if key == "-1":
         return -1.0
     if key in ("none", "0"):
         return 0.0
@@ -216,34 +230,17 @@ def _extract_ray_intervals(store: WindingStoreData, umbilicus_fn: Callable) -> d
     }
 
 
-def solve_stage1_poisson(
-    store: WindingStoreData,
+def _solve_coarse_system(
+    pos: np.ndarray,
+    mid_v: np.ndarray,
+    u_v: np.ndarray,
+    d_v: np.ndarray,
     umbilicus_fn: Callable[[np.ndarray | float], np.ndarray],
-    cfg: FieldConfig | None = None,
-    *,
-    geom: dict[str, np.ndarray] | None = None,
-) -> tuple[WindingField, dict[str, Any]]:
-    """Stage 1: length-weighted (reduces Jensen bias) Helmholtz-Hodge 3D Poisson potential & curl atlas."""
-    cfg = cfg or FieldConfig()
-    t0 = time.perf_counter()
-    geom = geom or _extract_ray_intervals(store, umbilicus_fn)
-    pos = geom["pos"]
-    iv_r = geom["iv_r"]
-    d_iv = geom["d_iv"]
-    mid = geom["mid"]
-    trend = geom["trend"]
-    sign_r = geom["sign_r"]
-    runit = geom["runit"]
-
-    valid = (d_iv >= cfg.min_spacing) & (d_iv <= cfg.max_spacing) & (np.abs(trend[iv_r]) >= cfg.min_abs_trend)
-    if not np.any(valid):
-        raise ValueError("No valid crossing intervals found to build the Stage 1 gradient field.")
-
-    mid_v = mid[valid]
-    d_v = d_iv[valid]
-    u_v = sign_r[iv_r[valid], None] * runit[iv_r[valid]]
-
-    h1 = float(cfg.coarse_spacing)
+    h1: float,
+    min_vox: int,
+    cfg: FieldConfig,
+) -> dict[str, Any]:
+    """Assemble and solve the HxHxH weighted Poisson edge system, returning fields and harmonic projection."""
     g_min = np.floor(pos.min(axis=0).astype(np.float64) / h1) * h1 - 2.0 * h1
     g_max = np.ceil(pos.max(axis=0).astype(np.float64) / h1) * h1 + 2.0 * h1
     nc = np.maximum(np.ceil((g_max - g_min) / h1).astype(int), 4)
@@ -254,13 +251,11 @@ def solve_stage1_poisson(
     ijk = np.clip(np.round((mid_v - g_min) / h1).astype(np.int32), 0, [nz1 - 1, ny1 - 1, nx1 - 1])
     flat = (ijk[:, 0].astype(np.int64) * ny1 + ijk[:, 1].astype(np.int64)) * nx1 + ijk[:, 2].astype(np.int64)
 
-    cnt = np.bincount(flat, minlength=n_vox).astype(np.float64)
-    c3 = cnt.reshape(nz1, ny1, nx1)
-    m3 = c3 >= float(cfg.min_voxel_count)
+    c3 = np.bincount(flat, minlength=n_vox).astype(np.float64).reshape(nz1, ny1, nx1)
+    m3 = c3 >= float(min_vox)
     if not np.any(m3):
         m3 = c3 >= 1.0
 
-    # Gradient estimator: length-weighted sum(u_k)/sum(d_k) (reduces Jensen bias) vs naive mean(u_k/d_k)
     est = str(cfg.gradient_estimator).strip().lower()
     if est not in ("length_weighted", "naive"):
         raise ValueError(f"Unsupported gradient_estimator: {cfg.gradient_estimator!r}")
@@ -326,27 +321,81 @@ def solve_stage1_poisson(
     )
     m_inv = sp.diags(1.0 / np.maximum(diag, 1e-9), format="csr")
 
-    def _solve_for_s(dw_edges: np.ndarray) -> tuple[np.ndarray, int]:
+    def solve_edges(dw_edges: np.ndarray) -> tuple[np.ndarray, int]:
         rhs = np.bincount(ev, weights=ew * dw_edges, minlength=n_vox) - np.bincount(eu, weights=ew * dw_edges, minlength=n_vox)
         sol, info = spla.cg(laplacian, rhs, rtol=cfg.cg_rtol, maxiter=cfg.cg_maxiter, M=m_inv)
         return sol, int(info)
 
+    return {
+        "h1": h1, "g_min": g_min, "span_zyx": span_zyx, "shape": (nz1, ny1, nx1),
+        "m3": m3, "g_lw": g_lw, "gth": gth, "eu": eu, "ev": ev, "ew": ew,
+        "dw_0": dw_0, "dgth": dgth, "both_all": both_all, "solve": solve_edges,
+    }
+
+
+def _estimate_c_harm(sys_bundle: dict[str, Any]) -> tuple[np.ndarray, int, float]:
+    w0_flat, cg0 = sys_bundle["solve"](sys_bundle["dw_0"])
+    res0 = sys_bundle["dw_0"] - (w0_flat[sys_bundle["ev"]] - w0_flat[sys_bundle["eu"]])
+    both_all = sys_bundle["both_all"]
+    wb = sys_bundle["ew"][both_all]
+    dg_b = sys_bundle["dgth"][both_all]
+    den = float(np.sum(wb * dg_b * dg_b))
+    c_harm = float(np.sum(wb * res0[both_all] * dg_b) / den) if den > 1e-12 else 0.0
+    return w0_flat, cg0, c_harm
+
+
+def solve_stage1_poisson(
+    store: WindingStoreData,
+    umbilicus_fn: Callable[[np.ndarray | float], np.ndarray],
+    cfg: FieldConfig | None = None,
+    *,
+    geom: dict[str, np.ndarray] | None = None,
+) -> tuple[WindingField, dict[str, Any]]:
+    """Stage 1: length-weighted (reduces Jensen bias) Helmholtz-Hodge 3D Poisson potential & curl atlas."""
+    cfg = cfg or FieldConfig()
+    t0 = time.perf_counter()
+    geom = geom or _extract_ray_intervals(store, umbilicus_fn)
+    pos = geom["pos"]
+    iv_r = geom["iv_r"]
+    d_iv = geom["d_iv"]
+    mid = geom["mid"]
+    trend = geom["trend"]
+    sign_r = geom["sign_r"]
+    runit = geom["runit"]
+
+    valid = (d_iv >= cfg.min_spacing) & (d_iv <= cfg.max_spacing) & (np.abs(trend[iv_r]) >= cfg.min_abs_trend)
+    if not np.any(valid):
+        raise ValueError("No valid crossing intervals found to build the Stage 1 gradient field.")
+
+    mid_v = mid[valid]
+    d_v = d_iv[valid]
+    u_v = sign_r[iv_r[valid], None] * runit[iv_r[valid]]
+
+    h1 = float(cfg.coarse_spacing)
+    sys_b = _solve_coarse_system(pos, mid_v, u_v, d_v, umbilicus_fn, h1, int(cfg.min_voxel_count), cfg)
+    g_min, span_zyx = sys_b["g_min"], sys_b["span_zyx"]
+    nz1, ny1, nx1 = sys_b["shape"]
+    m3, g_lw, gth = sys_b["m3"], sys_b["g_lw"], sys_b["gth"]
+    eu, ev, dw_0, dgth, both_all = sys_b["eu"], sys_b["ev"], sys_b["dw_0"], sys_b["dgth"], sys_b["both_all"]
+
     c_harm: float | None = None
     if isinstance(cfg.s_theta, str) and cfg.s_theta.strip().lower() == "auto":
-        w0_flat, cg0 = _solve_for_s(dw_0)
-        res0 = dw_0 - (w0_flat[ev] - w0_flat[eu])
-        wb = ew[both_all]
-        dg_b = dgth[both_all]
-        den = float(np.sum(wb * dg_b * dg_b))
-        c_harm = float(np.sum(wb * res0[both_all] * dg_b) / den) if den > 1e-12 else 0.0
+        w0_flat, cg0, c_harm = _estimate_c_harm(sys_b)
         s_theta = _resolve_s_theta("auto", c_harm)
+        # If coarse cells leave annulus gaps (eps_fill leaks harmonic loop), probe 2*H with min_vox=1.
+        if s_theta == 0.0:
+            probe_b = _solve_coarse_system(pos, mid_v, u_v, d_v, umbilicus_fn, h1 * 2.0, 1, cfg)
+            _, _, c_probe = _estimate_c_harm(probe_b)
+            s_probe = _resolve_s_theta("auto", c_probe)
+            if s_probe != 0.0:
+                c_harm, s_theta = c_probe, s_probe
         if s_theta == 0.0:
             w1_flat, cg_info = w0_flat, cg0
         else:
-            w1_flat, cg_info = _solve_for_s(dw_0 - s_theta * dgth)
+            w1_flat, cg_info = sys_b["solve"](dw_0 - s_theta * dgth)
     else:
         s_theta = _resolve_s_theta(cfg.s_theta)
-        w1_flat, cg_info = _solve_for_s(dw_0 - s_theta * dgth)
+        w1_flat, cg_info = sys_b["solve"](dw_0 - s_theta * dgth)
 
     # 3D discrete curl defect field: |nabla x g_tilde| * H^2 (dimensionless plaquette circulation in wraps around an H x H coarse cell)
     g_sub = g_lw - s_theta * gth * m3[..., None]

@@ -1,0 +1,8 @@
+{
+  "arm": "raw",
+  "seed": 0,
+  "train_seconds": 2248,
+  "eval_seconds": 23,
+  "completed_iterations": 4000,
+  "gpu": "AMD Instinct MI250X"
+}

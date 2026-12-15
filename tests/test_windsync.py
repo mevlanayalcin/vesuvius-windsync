@@ -33,7 +33,7 @@ def _make_synthetic_spiral_store(
     s_true: float = 1.0,
     inject_defects: bool = True,
     seed: int = 7,
-) -> tuple[WindingStoreData, object, np.ndarray, np.ndarray, object]:
+) -> tuple[WindingStoreData, object, np.ndarray, np.ndarray, object, dict[str, list[np.ndarray]]]:
     """Generate a spatially varying 3D spiral scroll with exact crossings & optional defects."""
     rng = np.random.default_rng(seed)
     center_yx = np.array([150.0, 150.0], dtype=np.float64)
@@ -167,7 +167,7 @@ def test_stage1_chirality_and_length_weighted_slope():
     p1 = np.stack([z, 150.0 + 62.0 * np.sin(ang), 150.0 + 62.0 * np.cos(ang)], axis=-1)
     p2 = np.stack([z, 150.0 + 112.0 * np.sin(ang), 150.0 + 112.0 * np.cos(ang)], axis=-1)
 
-    for sense, wrong_sense, s_true in (("cw", "ccw", 1.0), ("ccw", "cw", -1.0)):
+    for sense, wrong_sense, s_true in (("cw", "acw", -1.0), ("ccw", "cw", 1.0), ("acw", "cw", 1.0)):
         store, umb_fn, _, _, w_true_fn, _ = _make_synthetic_spiral_store(s_true=s_true, inject_defects=False, seed=11)
         s1_cfg = FieldConfig(
             coarse_spacing=16.0,
@@ -240,7 +240,7 @@ def test_full_pipeline_defects_rescue_and_accuracy():
         num_adj_pairs=12000,
         num_multi_pairs=12000,
         max_multi_delta=6,
-        s_theta="cw",
+        s_theta="acw",
         min_spacing=4.0,
         max_spacing=40.0,
         min_voxel_count=1,
@@ -392,10 +392,15 @@ def test_store_roundtrip_vc3d_field_io_and_cli(tmp_path: Path):
     assert len(sw_loaded) == len(same_cols)
 
     pts_json = tmp_path / "q.json"
-    pts_json.write_text(json.dumps(q_pts.tolist()))
+    pts_with_oob = np.vstack([q_pts, np.array([[9999.0, 9999.0, 9999.0]])])
+    pts_json.write_text(json.dumps(pts_with_oob.tolist()))
     q_out = tmp_path / "q_out.json"
     assert cli.main(["query", "--field", str(field_path), "--umbilicus", str(umb_path), "--points-json", str(pts_json), "--out-json", str(q_out)]) == 0
-    assert len(json.loads(q_out.read_text())["w_total"]) == 2
+    q_text = q_out.read_text()
+    assert "NaN" not in q_text and "Infinity" not in q_text
+    q_payload = json.loads(q_text)
+    assert len(q_payload["w_total"]) == 3
+    assert isinstance(q_payload["w_total"][0], float) and q_payload["w_total"][2] is None
 
     cli_out_dir = tmp_path / "cli_out"
     assert cli.main([
@@ -403,7 +408,7 @@ def test_store_roundtrip_vc3d_field_io_and_cli(tmp_path: Path):
         "--winding-dir", str(in_store_dir),
         "--umbilicus", str(umb_path),
         "--out-dir", str(cli_out_dir),
-        "--spiral-sense", "cw",
+        "--spiral-sense", "auto",
         "--num-threads", "2",
     ]) == 0
     assert (cli_out_dir / "winding_field.npz").is_file()
@@ -481,3 +486,54 @@ def test_generate_vc3d_constraints_azimuthal_arcs():
     assert len(tiny_pts) == 20
     _, _, tiny_th = tiny_field.evaluate(tiny_pts, flat_umb)
     assert np.all(np.diff(tiny_th) >= -1e-6)
+
+
+def test_auto_chirality_detects_cw_ccw_and_none():
+    umb_fn = lambda z: np.broadcast_to([150.0, 150.0], (len(np.atleast_1d(z)), 2)).astype(np.float64)
+    td = np.linspace(0.0, 80.0, 400)
+    for s_true in (1.0, -1.0, 0.0):
+        origins, steps, seeds, ts_l, lv_l = [], [], [], [], []
+        for z in np.linspace(40.0, 160.0, 13):
+            for ang in np.linspace(-np.pi, np.pi, 48, endpoint=False):
+                for r0, ptilt in ((30.0, 0.0), (50.0, 0.9), (50.0, -0.9), (90.0, 0.9), (90.0, -0.9)):
+                    ra = ang + ptilt
+                    sv = np.array([0.0, np.sin(ra), np.cos(ra)])
+                    orig = np.array([z, 150.0 + r0 * np.sin(ang), 150.0 + r0 * np.cos(ang)])
+                    pts = orig[None, :] + td[:, None] * sv[None, :]
+                    dy, dx = pts[:, 1] - 150.0, pts[:, 2] - 150.0
+                    w = (np.hypot(dy, dx) - 20.0) / 13.0 + s_true * (np.unwrap(np.arctan2(dy, dx)) / (2.0 * np.pi))
+                    if not np.all(np.diff(w) > 0):
+                        continue
+                    targs = np.arange(int(np.ceil(w.min())), int(np.floor(w.max())) + 1)
+                    if len(targs) < 3:
+                        continue
+                    origins.append(orig)
+                    steps.append(sv)
+                    seeds.append(1)
+                    ts_l.append(np.interp(targs, w, td))
+                    lv_l.append(np.arange(len(targs), dtype=np.int16))
+        off = np.zeros(len(origins) + 1, dtype=np.int64)
+        for i, t in enumerate(ts_l):
+            off[i + 1] = off[i] + len(t)
+        store = WindingStoreData(
+            np.array(origins, np.float32),
+            np.array(steps, np.float32),
+            np.array(seeds, np.int16),
+            np.concatenate(ts_l).astype(np.float32),
+            np.concatenate(lv_l),
+            off,
+            [len(origins)],
+            ["s0"],
+        )
+        cfg = FieldConfig(
+            coarse_spacing=8.0,  # forces 2*H=16.0 coarse probe when spiral gaps leak circulation
+            s_theta="auto",
+            min_spacing=2.0,
+            max_spacing=40.0,
+            min_abs_trend=0.2,
+            min_voxel_count=2,
+            num_threads=2,
+        )
+        s1, stats = solve_stage1_poisson(store, umb_fn, cfg)
+        assert stats["s_theta"] == pytest.approx(s_true)
+        assert s1.s_theta == pytest.approx(s_true)

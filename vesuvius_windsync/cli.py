@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 
 from vesuvius_windsync.eval import run_full_evaluation
@@ -25,6 +26,16 @@ from vesuvius_windsync.viz import (
 )
 
 
+def _json_sanitize(obj: object) -> object:
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    if isinstance(obj, dict):
+        return {k: _json_sanitize(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_json_sanitize(v) for v in obj]
+    return obj
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="windsync", description="Zero-GPU Helmholtz-Hodge 3D winding field solver & VC3D constraint generator.")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -33,7 +44,7 @@ def main(argv: list[str] | None = None) -> int:
     p_solve.add_argument("--winding-dir", required=True, help="Input winding_inference directory.")
     p_solve.add_argument("--umbilicus", required=True, help="Path to umbilicus.json.")
     p_solve.add_argument("--out-dir", required=True, help="Output directory for field NPZ, purified store, constraints, and reports.")
-    p_solve.add_argument("--spiral-sense", default="cw", choices=("cw", "ccw", "none", "auto"), help="Scroll outward chirality convention.")
+    p_solve.add_argument("--spiral-sense", default="auto", choices=("auto", "cw", "ccw", "acw", "none"), help="Scroll outward chirality ('auto' detects CW s_theta=-1 vs ACW s_theta=+1 from ray circulation).")
     p_solve.add_argument("--eval-data-dir", default=None, help="Optional evaluation dataset root (e.g., PHercParis4/) containing ground-truth benchmarks.")
     p_solve.add_argument("--max-shards", type=int, default=None)
     p_solve.add_argument("--no-verify", action="store_true")
@@ -49,19 +60,22 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     if args.cmd == "query":
+        def _finite_or_none(arr) -> list[float | None]:
+            return [float(v) if math.isfinite(float(v)) else None for v in arr]
+
         field = WindingField.load(args.field)
         umb = load_umbilicus(args.umbilicus)
         pts = json.loads(Path(args.points_json).read_text())
         w_tot, w_tilde, th = field.evaluate(pts, umb)
         res_def, curl_def = field.evaluate_defect(pts)
         payload = {
-            "w_total": w_tot.tolist(),
-            "w_tilde": w_tilde.tolist(),
-            "theta": th.tolist(),
-            "residual_defect": res_def.tolist(),
-            "curl_defect": curl_def.tolist(),
+            "w_total": _finite_or_none(w_tot),
+            "w_tilde": _finite_or_none(w_tilde),
+            "theta": _finite_or_none(th),
+            "residual_defect": _finite_or_none(res_def),
+            "curl_defect": _finite_or_none(curl_def),
         }
-        text = json.dumps(payload, indent=2) + "\n"
+        text = json.dumps(payload, indent=2, allow_nan=False) + "\n"
         if args.out_json:
             Path(args.out_json).write_text(text)
         else:
@@ -81,11 +95,11 @@ def main(argv: list[str] | None = None) -> int:
     same_cols, rel_cols = generate_vc3d_constraints(res.field, umb)
     export_point_collections(out / "windsync_same_windings.json", same_cols)
     export_point_collections(out / "windsync_relative_windings.json", rel_cols)
-    (out / "solve_stats.json").write_text(json.dumps(res.stats, indent=2) + "\n")
+    (out / "solve_stats.json").write_text(json.dumps(_json_sanitize(res.stats), indent=2, allow_nan=False) + "\n")
 
     if args.eval_data_dir:
         ev = run_full_evaluation(store, res, umb, args.eval_data_dir)
-        (out / "eval_report.json").write_text(json.dumps(ev, indent=2) + "\n")
+        (out / "eval_report.json").write_text(json.dumps(_json_sanitize(ev), indent=2, allow_nan=False) + "\n")
         if args.visualize:
             plot_winding_field_slices(res.field, umb, args.eval_data_dir, out / "phercparis4_winding_field_slices.png")
             plot_benchmarks(res.field, umb, args.eval_data_dir, ev, out / "phercparis4_benchmarks.png")

@@ -1,0 +1,8 @@
+{
+  "arm": "fibers_only",
+  "seed": 2,
+  "train_seconds": 1415,
+  "eval_seconds": 29,
+  "completed_iterations": 4000,
+  "gpu": "AMD Instinct MI250X"
+}

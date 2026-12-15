@@ -6,5 +6,6 @@ __pycache__/
 reference/
 outputs/
 data/
+results/*/figures/
 *.npz
 *.npy

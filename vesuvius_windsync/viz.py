@@ -20,15 +20,16 @@ def plot_winding_field_slices(
     out_path: str | Path,
     *,
     z_slices: tuple[float, float, float] | None = None,
+    scroll_name: str | None = None,
+    voxel_label: str = "voxels",
 ) -> Path:
     """Plot 3 Z-cross-sections showing dense continuous W(z,y,x), 3D defect atlas, and human GT overlay."""
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     root = Path(data_dir)
-    aw_cols = load_point_collections(root / "abs_winding.json")["collections"]
+    title_scroll = scroll_name or root.name or "Scroll"
     rw_cols = load_point_collections(root / "relative_windings.json")["collections"]
 
-    aw_pts = np.asarray([[pt["p"][0], pt["p"][1], pt["p"][2], pt["wind_a"]] for c in aw_cols.values() for pt in c["points"].values()])
     rw_pts = np.asarray([[pt["p"][0], pt["p"][1], pt["p"][2]] for c in rw_cols.values() for pt in c["points"].values()])
 
     if z_slices is None:
@@ -47,7 +48,7 @@ def plot_winding_field_slices(
 
     for col_i, zv in enumerate(z_slices):
         pts_sl = np.stack([np.full(yy.size, zv), yy.ravel(), xx.ravel()], axis=-1)
-        w_tot, wt, _ = field.evaluate(pts_sl, umbilicus_fn)
+        _, wt, _ = field.evaluate(pts_sl, umbilicus_fn)
         res_sl, _ = field.evaluate_defect(pts_sl)
         w_img = wt.reshape(ny, nx)
         r_img = res_sl.reshape(ny, nx)
@@ -66,9 +67,9 @@ def plot_winding_field_slices(
         if np.any(m_rw):
             ax_top.scatter(rw_pts[m_rw, 0], rw_pts[m_rw, 1], s=10, facecolors="none", edgecolors="#22c55e", linewidths=0.9, label="Human RW points")
         ax_top.set_title(f"Winding Field Phase (mod 8) at z={zv:.0f}", fontsize=10.5)
-        ax_top.set_xlabel("x (9.6 um voxels)")
+        ax_top.set_xlabel(f"x ({voxel_label})")
         if col_i == 0:
-            ax_top.set_ylabel("y (9.6 um voxels)")
+            ax_top.set_ylabel(f"y ({voxel_label})")
             ax_top.legend(loc="lower right", fontsize=8, framealpha=0.85)
         fig.colorbar(im_w, ax=ax_top, fraction=0.042, pad=0.03, label="W phase (mod 8)" if col_i == len(z_slices) - 1 else "")
 
@@ -76,12 +77,12 @@ def plot_winding_field_slices(
         im_r = ax_bot.imshow(np.clip(r_img, 0.0, 0.45), extent=extent, cmap="magma", vmin=0.04, vmax=0.40)
         ax_bot.scatter([uyx[1]], [uyx[0]], s=55, c="#38bdf8", edgecolors="black", linewidths=0.8, marker="*", zorder=6)
         ax_bot.set_title(f"3D Topological Interval-Defect Atlas (z={zv:.0f})", fontsize=10.5)
-        ax_bot.set_xlabel("x (9.6 um voxels)")
+        ax_bot.set_xlabel(f"x ({voxel_label})")
         if col_i == 0:
-            ax_bot.set_ylabel("y (9.6 um voxels)")
+            ax_bot.set_ylabel(f"y ({voxel_label})")
         fig.colorbar(im_r, ax=ax_bot, fraction=0.042, pad=0.03, label="RMS Residual (wraps)" if col_i == len(z_slices) - 1 else "")
 
-    fig.suptitle("PHercParis4 Whole-Scroll 3D Continuous Winding Field & Unsupervised Defect Atlas", fontsize=13, fontweight="bold", y=0.99)
+    fig.suptitle(f"{title_scroll} Whole-Scroll 3D Continuous Winding Field & Unsupervised Defect Atlas", fontsize=13, fontweight="bold", y=0.99)
     fig.tight_layout(rect=[0, 0, 1, 0.96])
     fig.savefig(out, dpi=300)
     plt.close(fig)
@@ -94,11 +95,14 @@ def plot_benchmarks(
     data_dir: str | Path,
     eval_report: dict[str, Any],
     out_path: str | Path,
+    *,
+    scroll_name: str | None = None,
 ) -> Path:
     """Plot 4-panel quantitative evaluation: ABS scatter, RW correlation, stage progression, defect quartiles."""
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     root = Path(data_dir)
+    title_scroll = scroll_name or root.name or "Scroll"
     aw_cols = load_point_collections(root / "abs_winding.json")["collections"]
     rw_cols = load_point_collections(root / "relative_windings.json")["collections"]
 
@@ -184,10 +188,10 @@ def plot_benchmarks(
         ax.text(b.get_x() + b.get_width() / 2, h + 1.2, f"{h:.1f}%", ha="center", va="bottom", fontsize=8)
     ax.set_xticks(xp)
     ax.set_xticklabels(names, fontsize=9)
-    ax.set_ylim(0, 114)
+    ax.set_ylim(0, 128)
     ax.set_ylabel("Percentage (%)")
-    ax.set_title("(c) Coverage & Accuracy Across Stages (PHercParis4 RW)", fontsize=10.5)
-    ax.legend(loc="upper left", framealpha=0.9)
+    ax.set_title(f"(c) Coverage & Accuracy Across Stages ({title_scroll} RW)", fontsize=10.5)
+    ax.legend(loc="upper center", ncol=2, framealpha=0.92, fontsize=8.5)
     ax.grid(axis="y", alpha=0.25)
 
     # Panel D: Defect-RMS Quartile Stratification
@@ -207,7 +211,7 @@ def plot_benchmarks(
     ax.set_title("(d) Error Stratification by Interval Residual", fontsize=10.5)
     ax.grid(axis="y", alpha=0.25)
 
-    fig.suptitle("vesuvius-windsync Evaluation on Public PHercParis4 (Scroll 1)", fontsize=13, fontweight="bold", y=0.99)
+    fig.suptitle(f"vesuvius-windsync Evaluation on Public {title_scroll}", fontsize=13, fontweight="bold", y=0.99)
     fig.tight_layout(rect=[0, 0, 1, 0.96])
     fig.savefig(out, dpi=300)
     plt.close(fig)

@@ -1,0 +1,6 @@
+{
+  "arm": "windsync_field",
+  "seed": 1,
+  "train_seconds": 2720,
+  "eval_seconds": 116
+}

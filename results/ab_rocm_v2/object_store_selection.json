@@ -1,0 +1,49 @@
+{
+  "dataset": "PHercParis4",
+  "object_store_digest": "a3bb6035e6a6deb76a640f0b46cd8a7286b82a1c6a878e133abf9a111d693bfc",
+  "materialization": {
+    "fit_volume_level": 0,
+    "input_use_patch_overlaps": true,
+    "patch_erode_patches": 1,
+    "patch_loss_z_margin": 0,
+    "pcl_fiber_min_point_spacing": 40.0,
+    "pcl_patch_overlap_max_pairs": 16,
+    "pcl_patch_overlap_pair_spacing": 8.0,
+    "pcl_unattached_pcl_min_point_spacing": 16.0,
+    "pcl_use_fiber_links": true,
+    "pcl_vertical_fiber_min_auto_certainty": 0.5,
+    "pcl_vertical_fiber_min_z_fraction": 0.8,
+    "z_begin": 8500,
+    "z_end": 17000
+  },
+  "selection": {
+    "fiber": {
+      "count": 783250,
+      "selector": {
+        "tags": null,
+        "uuids": null
+      }
+    },
+    "point_collection": {
+      "count": 0,
+      "selector": {
+        "tags": null,
+        "uuids": []
+      }
+    },
+    "surface": {
+      "count": 0,
+      "selector": {
+        "tags": null,
+        "uuids": []
+      }
+    },
+    "track": {
+      "count": 0,
+      "selector": {
+        "tags": null,
+        "uuids": []
+      }
+    }
+  }
+}

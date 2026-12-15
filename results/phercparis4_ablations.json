@@ -1,5 +1,5 @@
 {
-  "stage1_naive_cw": {
+  "stage1_naive_s_pos1": {
     "gradient_estimator": "naive",
     "s_theta": 1.0,
     "stage1_seconds": 53.98027028981596,
@@ -17,7 +17,7 @@
     "same_median_dev": 0.27674150065153924,
     "same_within_1_0_frac": 0.9077798090595166
   },
-  "stage1_lw_cw": {
+  "stage1_lw_s_pos1": {
     "gradient_estimator": "length_weighted",
     "s_theta": 1.0,
     "stage1_seconds": 75.80112822400406,
@@ -35,7 +35,7 @@
     "same_median_dev": 0.26121903021676474,
     "same_within_1_0_frac": 0.9150924233191143
   },
-  "stage1_lw_none": {
+  "stage1_lw_s_0": {
     "gradient_estimator": "length_weighted",
     "s_theta": 0.0,
     "stage1_seconds": 60.03673712909222,
@@ -53,7 +53,7 @@
     "same_median_dev": 0.25900640919269335,
     "same_within_1_0_frac": 0.9142799106236035
   },
-  "stage1_lw_ccw": {
+  "stage1_lw_s_neg1": {
     "gradient_estimator": "length_weighted",
     "s_theta": -1.0,
     "stage1_seconds": 75.89020654419437,

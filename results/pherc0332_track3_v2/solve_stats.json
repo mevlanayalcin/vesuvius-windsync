@@ -1,0 +1,62 @@
+{
+  "total_seconds": 31.80257900399738,
+  "stage1_seconds": 1.415882261004299,
+  "coarse_grid_shape": [
+    50,
+    40,
+    52
+  ],
+  "occupied_voxels": 40924,
+  "valid_gradient_samples": 1117085,
+  "s_theta": 1.0,
+  "c_harm": 0.6867611107785891,
+  "cg_info": 0,
+  "poisson_edge_rms": 0.23781060805224155,
+  "stage2_seconds": 29.555925019987626,
+  "num_train_pairs": 2258326,
+  "levels": [
+    {
+      "spacing": 64.0,
+      "shape": [
+        50,
+        40,
+        52
+      ],
+      "steps": 80,
+      "median_abs_pair_residual": 0.24887847900390625,
+      "seconds": 11.638307879009517
+    },
+    {
+      "spacing": 32.0,
+      "shape": [
+        99,
+        79,
+        103
+      ],
+      "steps": 80,
+      "median_abs_pair_residual": 0.11299967765808105,
+      "seconds": 6.335355380986584
+    },
+    {
+      "spacing": 24.0,
+      "shape": [
+        132,
+        105,
+        137
+      ],
+      "steps": 90,
+      "median_abs_pair_residual": 0.07295608520507812,
+      "seconds": 7.737854859995423
+    }
+  ],
+  "stage3_seconds": 0.5203403479972621,
+  "raw_rays": 69025,
+  "raw_crossings": 1200996,
+  "purified_rays": 69057,
+  "purified_crossings": 1200518,
+  "rays_reoriented": 3,
+  "corrupted_intervals_split": 510,
+  "interval_err_p50": 0.06252936105626927,
+  "interval_err_p90": 0.17067586078860564,
+  "interval_err_p99": 0.30722862531273554
+}

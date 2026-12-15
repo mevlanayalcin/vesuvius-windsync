@@ -1,0 +1,150 @@
+{
+  "satisfaction_metrics_fitted": {
+    "wc21_raw_s0": {
+      "summary": {
+        "satisfied_patches": 14354,
+        "total_patches": 79971,
+        "satisfied_patches_fraction": 0.17949006514861637,
+        "satisfied_patches_area": 474985088.0,
+        "all_patches_area": 3632564864.0,
+        "satisfied_patches_area_weighted_fraction": 0.1307574966402582,
+        "boundary_satisfied_patches": 16127,
+        "boundary_total_patches": 79971,
+        "boundary_satisfied_patches_fraction": 0.20166060196821348,
+        "satisfied_area": 2259399184.0,
+        "total_area": 3632564864.0,
+        "satisfied_area_fraction": 0.621984539461757,
+        "satisfied_unattached_pcls": 6193,
+        "total_unattached_pcls": 71282,
+        "satisfied_unattached_pcls_fraction": 0.08688027833113549,
+        "satisfied_unattached_pcl_points": 586681,
+        "total_unattached_pcl_points": 1027264,
+        "satisfied_unattached_pcl_points_fraction": 0.5711102501401781
+      }
+    },
+    "wc21_raw_s1": {
+      "summary": {
+        "satisfied_patches": 14172,
+        "total_patches": 79971,
+        "satisfied_patches_fraction": 0.17721424016205875,
+        "satisfied_patches_area": 464889408.0,
+        "all_patches_area": 3632564864.0,
+        "satisfied_patches_area_weighted_fraction": 0.12797828129848915,
+        "boundary_satisfied_patches": 15869,
+        "boundary_total_patches": 79971,
+        "boundary_satisfied_patches_fraction": 0.19843443248177464,
+        "satisfied_area": 2248869856.0,
+        "total_area": 3632564864.0,
+        "satisfied_area_fraction": 0.6190859462103744,
+        "satisfied_unattached_pcls": 6176,
+        "total_unattached_pcls": 71282,
+        "satisfied_unattached_pcls_fraction": 0.0866417889509273,
+        "satisfied_unattached_pcl_points": 585602,
+        "total_unattached_pcl_points": 1027264,
+        "satisfied_unattached_pcl_points_fraction": 0.5700598872344402
+      }
+    },
+    "wc21_ws_s0": {
+      "summary": {
+        "satisfied_patches": 14614,
+        "total_patches": 79971,
+        "satisfied_patches_fraction": 0.18274124370084155,
+        "satisfied_patches_area": 491283632.0,
+        "all_patches_area": 3632564864.0,
+        "satisfied_patches_area_weighted_fraction": 0.13524428341770142,
+        "boundary_satisfied_patches": 16447,
+        "boundary_total_patches": 79971,
+        "boundary_satisfied_patches_fraction": 0.20566205249402908,
+        "satisfied_area": 2276925472.0,
+        "total_area": 3632564864.0,
+        "satisfied_area_fraction": 0.6268093089169956,
+        "satisfied_unattached_pcls": 6293,
+        "total_unattached_pcls": 71282,
+        "satisfied_unattached_pcls_fraction": 0.08828315703824248,
+        "satisfied_unattached_pcl_points": 591426,
+        "total_unattached_pcl_points": 1027264,
+        "satisfied_unattached_pcl_points_fraction": 0.5757293159304716
+      }
+    },
+    "wc21_ws_s1": {
+      "summary": {
+        "satisfied_patches": 14624,
+        "total_patches": 79971,
+        "satisfied_patches_fraction": 0.18286628902977328,
+        "satisfied_patches_area": 484417040.0,
+        "all_patches_area": 3632564864.0,
+        "satisfied_patches_area_weighted_fraction": 0.13335399590541214,
+        "boundary_satisfied_patches": 16466,
+        "boundary_total_patches": 79971,
+        "boundary_satisfied_patches_fraction": 0.20589963861899938,
+        "satisfied_area": 2270039312.0,
+        "total_area": 3632564864.0,
+        "satisfied_area_fraction": 0.6249136345772902,
+        "satisfied_unattached_pcls": 6328,
+        "total_unattached_pcls": 71282,
+        "satisfied_unattached_pcls_fraction": 0.08877416458572991,
+        "satisfied_unattached_pcl_points": 590211,
+        "total_unattached_pcl_points": 1027264,
+        "satisfied_unattached_pcl_points_fraction": 0.5745465625194692
+      }
+    }
+  },
+  "object_store_digest": "e08a13bc4221300b911d18a22264c14fdddcf2e2be5d4f653d13cd74b3042f58",
+  "volume_uuid": "20251211183505",
+  "materialization": {
+    "fit_volume_level": 2,
+    "input_use_patch_overlaps": false,
+    "patch_erode_patches": 1,
+    "patch_loss_z_margin": 0,
+    "pcl_fiber_min_point_spacing": 40.0,
+    "pcl_patch_overlap_max_pairs": 16,
+    "pcl_patch_overlap_pair_spacing": 8.0,
+    "pcl_unattached_pcl_min_point_spacing": 16.0,
+    "pcl_use_fiber_links": true,
+    "pcl_vertical_fiber_min_auto_certainty": 0.5,
+    "pcl_vertical_fiber_min_z_fraction": 0.8,
+    "z_begin": 1800,
+    "z_end": 4500
+  },
+  "selection": {
+    "fiber": {
+      "count": 181462,
+      "selector": {
+        "tags": null,
+        "uuids": null
+      }
+    },
+    "point_collection": {
+      "count": 209,
+      "selector": {
+        "tags": [
+          "seam-anchors"
+        ],
+        "uuids": null
+      }
+    },
+    "surface": {
+      "count": 183179,
+      "selector": {
+        "tags": null,
+        "uuids": null
+      }
+    },
+    "track": {
+      "count": 0,
+      "selector": {
+        "tags": null,
+        "uuids": []
+      }
+    }
+  },
+  "roi_loaded_patches": 79991,
+  "excluded_patch_uuids_count": 799,
+  "frozen_held_patches_eval": {
+    "total_patches": 597,
+    "matched": 0,
+    "satisfied_patches_id_format": "uuid",
+    "holdout_eval_set_key_format": "tifxyz_name",
+    "excluded_vs_holdout_key_overlap": 0
+  }
+}

@@ -1,0 +1,162 @@
+{
+  "checkpoint": "out/ab_rocm_v2/fibers_plus_windsync_s1/2026-12-16_PHercParis4_slice-8500-17000_0-patch/checkpoint_fitted.ckpt",
+  "completed_iterations": 4000,
+  "z_begin": 8500.0,
+  "z_end": 17000.0,
+  "dr_per_winding": 16.16250991821289,
+  "spiral_outward_sense": "CW",
+  "winding_inference_fingerprint": {
+    "artifact_type": "winding_inference_crossings",
+    "format_version": 1,
+    "fingerprint": "9fdc7718416bbcb940629c347bcd424a88f27712a12de79914cfcb5eea832ce6",
+    "num_rays": 1154054,
+    "num_crossings": 22667336
+  },
+  "relative_windings": {
+    "total_human_pairs": 16269,
+    "evaluated_pairs": 14663,
+    "roi_coverage": 0.9012846517917512,
+    "mae_cont": 0.7023784751830262,
+    "median_ae": 0.41791749000549316,
+    "rmse_cont": 1.1206427420812732,
+    "exact_round_acc": 0.5651640182772966,
+    "within_1_acc": 0.8925867830594012,
+    "pearson_r": 0.9962807050454499,
+    "slope": 1.0404570322392415,
+    "by_delta_w": {
+      "1_to_2": {
+        "pairs": 3267,
+        "mae_cont": 0.3403315293996897,
+        "median_ae": 0.23847758769989014,
+        "exact_round_acc": 0.7985919804101622,
+        "within_1_acc": 0.9816345270890725
+      },
+      "3_to_5": {
+        "pairs": 3300,
+        "mae_cont": 0.5487861253163128,
+        "median_ae": 0.34192490577697754,
+        "exact_round_acc": 0.6424242424242425,
+        "within_1_acc": 0.9354545454545454
+      },
+      "6_to_15": {
+        "pairs": 4720,
+        "mae_cont": 0.6883738754538157,
+        "median_ae": 0.4375879764556885,
+        "exact_round_acc": 0.5514830508474576,
+        "within_1_acc": 0.8930084745762712
+      },
+      "gt_15": {
+        "pairs": 3376,
+        "mae_cont": 1.2224507018288164,
+        "median_ae": 0.8332195281982422,
+        "exact_round_acc": 0.2828791469194313,
+        "within_1_acc": 0.7639218009478673
+      }
+    }
+  },
+  "abs_winding": {
+    "total_points": 59,
+    "evaluated_points": 51,
+    "roi_coverage": 0.864406779661017,
+    "mae_cont": 0.3519483641082165,
+    "median_ae": 0.226898193359375,
+    "max_err": 2.190948486328125,
+    "exact_round_acc": 0.7058823529411765,
+    "within_1_acc": 0.9803921568627451,
+    "pearson_r": 0.9995285361760659,
+    "slope": 1.0167035295298428,
+    "global_offset": 0.15388107299804688
+  },
+  "same_windings": {
+    "covered_collections": 109,
+    "evaluated_pairs": 73674,
+    "mean_abs_dw": 0.7202883431812674,
+    "median_abs_dw": 0.36448681354522705,
+    "p95_abs_dw": 2.5657992959022513,
+    "within_0_5_frac": 0.5980400141162419,
+    "within_1_0_frac": 0.7936721231370633
+  },
+  "eval_fibers": {
+    "available": true,
+    "total_files": 645,
+    "evaluated_fibers": 618,
+    "median_within_std": 3.2916424208678516,
+    "mean_within_std": 4.39727584302473,
+    "median_drift_per_1k_voxels": 0.5742166924755265,
+    "mean_drift_per_1k_voxels": 1.4679986797440971,
+    "jump_free_frac": 0.0,
+    "jumps_per_1k_voxels": 7.83808039169778
+  },
+  "verified_patches": {
+    "available": true,
+    "roi_patches": 361,
+    "total_quad_centers": 751952,
+    "strict": {
+      "satisfied_patches": 1,
+      "satisfied_patch_frac": 0.002770083025097847,
+      "boundary_satisfied_patches": 3,
+      "satisfied_area_vx2": 87152800.0,
+      "total_area_vx2": 300780800.0,
+      "satisfied_area_frac": 0.289755197140243,
+      "satisfied_quad_frac": 0.2897551953792572
+    },
+    "splicing": {
+      "satisfied_patches": 28,
+      "satisfied_patch_frac": 0.07756232470273972,
+      "boundary_satisfied_patches": 25,
+      "satisfied_area_vx2": 128626000.0,
+      "total_area_vx2": 300780800.0,
+      "satisfied_area_frac": 0.42764032810604935,
+      "satisfied_quad_frac": 0.42764031887054443
+    }
+  },
+  "training_history": {
+    "num_logged_points": 20,
+    "last_iteration": 3800,
+    "final_metrics": {
+      "total_loss": 51.07726287841797,
+      "nonfinite_grad_steps": 0.0,
+      "nonfinite_grad_steps/dr_per_winding_logit": 0.0,
+      "nonfinite_grad_steps/linear_logits": 0.0,
+      "nonfinite_grad_steps/flow_field.flows.0": 0.0,
+      "nonfinite_grad_steps/flow_field.flows.1": 0.0,
+      "nonfinite_grad_steps/gap_expander_params.logits": 0.0,
+      "umbilicus_loss": 0.031275227665901184,
+      "sym_dirichlet_loss": 9.893783569335938,
+      "dense_normals_loss": 4.836456298828125,
+      "dense_spacing_winding_model_relative_loss": 3.369351625442505,
+      "dense_spacing_winding_model_density_loss": 0.24089539051055908,
+      "min_spacing_loss": 0.0,
+      "unattached_pcl_radius_loss": 31.664751052856445,
+      "unattached_pcl_dt_loss": 0.0,
+      "shell_outer_loss": 1.0407477617263794,
+      "shell_outer_error_mean": 2.9686903953552246,
+      "shell_outer_error_p95": 6.412547588348389,
+      "shell_confidence_mean": 0.6456179022789001,
+      "flow_field_low_res_lr_scale": 1.0,
+      "flow_field_high_res_lr_scale": 0.2,
+      "run_dt_suppressed": 0.0,
+      "lasagna_normal_gather_seconds": 0.00021016999380663037,
+      "lasagna_normal_resident_bricks": 79426.0,
+      "lasagna_normal_resident_mib": 4964.125,
+      "dense_spacing_winding_model_relative_valid_fraction": 0.2264186143875122,
+      "dense_spacing_winding_model_relative_residual_abs_mean": 0.25373023748397827,
+      "dense_spacing_winding_model_relative_residual_abs_p50": 0.17778265476226807,
+      "dense_spacing_winding_model_relative_residual_abs_p95": 0.7037616968154907,
+      "dense_spacing_winding_model_density_valid_fraction": 0.24958670139312744,
+      "dense_spacing_winding_model_density_residual_abs_mean": 0.1014247015118599,
+      "dense_spacing_winding_model_density_residual_abs_p50": 0.07539600133895874,
+      "dense_spacing_winding_model_density_residual_abs_p95": 0.27112385630607605,
+      "windsync_field_valid_fraction": 0.19233255088329315,
+      "windsync_field_residual_abs_mean": 0.3303459882736206,
+      "windsync_field_residual_abs_p50": 0.22471094131469727,
+      "windsync_field_residual_abs_p95": 0.8210918307304382,
+      "min_spacing_active_fraction": 0.0,
+      "min_spacing_gap_p10": 14.680625915527344,
+      "min_spacing_gap_p50": 16.436487197875977,
+      "min_spacing_gap_p90": 18.282264709472656,
+      "min_spacing_ell_gap_mean": 2.7973012924194336,
+      "min_spacing_violation_depth_mean": 0.0
+    }
+  }
+}
