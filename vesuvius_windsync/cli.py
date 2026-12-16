@@ -108,7 +108,7 @@ def main(argv: list[str] | None = None) -> int:
                 residual_threshold=cfg.interval_residual_threshold,
             )
 
-    print(json.dumps(res.stats, indent=2))
+    print(json.dumps(_json_sanitize(res.stats), indent=2, allow_nan=False))
     return 0
 
 
