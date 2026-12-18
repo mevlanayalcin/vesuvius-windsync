@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Multi-scroll unseen generalization: pure umbilicus radial seeding -> winding_model_9um ->
-windsync solve (--spiral-sense auto) -> held-out segment/track eval + VC3D OME-Zarr export.
+"""Multi-scroll unseen generalization: umbilicus radial/column seeding -> neural crossing probes
+(winding_surface_model / WSM probes, or winding_model_9um) -> windsync solve (--spiral-sense auto)
+-> held-out ray-split & segment eval + VC3D-schema OME-Zarr export.
 """
 from __future__ import annotations
 

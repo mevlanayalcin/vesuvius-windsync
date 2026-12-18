@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Head-to-head comparison against scrollprize/winding_surface_model (atlas_joint_192_v4)
-and VC3D-streamable OME-Zarr v2 export verification on PHercParis4 and PHerc0332.
+"""Evaluate grown scrollprize/winding_surface_model (atlas_joint_192_v4) patches inside the
+WindSync continuous field and verify VC3D-schema OME-Zarr v2 exports on PHercParis4 and PHerc0332.
 """
 from __future__ import annotations
 
