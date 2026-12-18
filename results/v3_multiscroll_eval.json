@@ -1,0 +1,534 @@
+{
+  "PHerc0800": {
+    "vol_shape_zyx": [
+      24298,
+      9867,
+      9867
+    ],
+    "z_band": [
+      10752,
+      12800
+    ],
+    "solve_stats": {
+      "total_seconds": 425.54311502398923,
+      "stage1_seconds": 43.99740293499781,
+      "coarse_grid_shape": [
+        37,
+        133,
+        95
+      ],
+      "occupied_voxels": 187061,
+      "valid_gradient_samples": 108714985,
+      "s_theta": -1.0,
+      "c_harm": -2.1388061829545104,
+      "cg_info": 0,
+      "poisson_edge_rms": 0.5066924687021122,
+      "stage2_seconds": 59.67743796799914,
+      "num_train_pairs": 5346300,
+      "levels": [
+        {
+          "spacing": 64.0,
+          "shape": [
+            37,
+            133,
+            95
+          ],
+          "steps": 80,
+          "median_abs_pair_residual": 0.24868130683898926,
+          "seconds": 16.104040459002135
+        },
+        {
+          "spacing": 32.0,
+          "shape": [
+            73,
+            265,
+            189
+          ],
+          "steps": 80,
+          "median_abs_pair_residual": 0.14832210540771484,
+          "seconds": 8.471264149993658
+        },
+        {
+          "spacing": 24.0,
+          "shape": [
+            97,
+            353,
+            252
+          ],
+          "steps": 90,
+          "median_abs_pair_residual": 0.10720539093017578,
+          "seconds": 17.08939553197706
+        }
+      ],
+      "stage3_seconds": 287.30457700701663,
+      "raw_rays": 6955827,
+      "raw_crossings": 121747345,
+      "purified_rays": 8353039,
+      "purified_crossings": 117002174,
+      "rays_reoriented": 0,
+      "corrupted_intervals_split": 6142383,
+      "interval_err_p50": 0.10210531777487475,
+      "interval_err_p90": 0.4028586180135623,
+      "interval_err_p99": 2.9873046091052675,
+      "curl_rms": 0.9237547516822815,
+      "curl_finite_voxels": 169132
+    },
+    "detected_chirality": "CW (s_theta=-1)",
+    "segment_eval": {
+      "num_segments_eval": 6,
+      "eval_points": 31408,
+      "windsync_median_sheet_std": 8.385920158405897,
+      "windsync_mean_sheet_std": 7.923684471861339,
+      "windsync_acc_050w": 0.036527100163147426,
+      "windsync_acc_025w": 0.019065867482840008,
+      "median_curl_at_segments": 0.7842177920737047,
+      "raw_knn_median_sheet_std": 15.824688850794129,
+      "raw_knn_mean_jump_rate": 0.9719594326937716
+    },
+    "heldout_ray_split_eval": {
+      "train_rays": 3479494,
+      "heldout_rays": 3476333,
+      "heldout_intervals": 200000,
+      "heldout_interval_mae": 0.23532930992731058,
+      "heldout_interval_med_ae": 0.10274866886017464,
+      "heldout_interval_p90": 0.4051149161669221,
+      "heldout_acc_025w": 0.802325,
+      "heldout_acc_050w": 0.92488
+    },
+    "vc3d_zarr": {
+      "out_zarr_path": "winding_field_vc3d.ome.zarr",
+      "full_shape_zyx": [
+        24298,
+        9867,
+        9867
+      ],
+      "z_band": [
+        10752,
+        12800
+      ],
+      "levels": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "winding_scale": 256.0,
+      "winding_offset": 197.0,
+      "s_theta": -1.0,
+      "min_winding": -195.37057495117188,
+      "max_winding": 41.6470947265625,
+      "valid_voxels_by_level": {
+        "2": 1628193280,
+        "3": 203755776,
+        "4": 25527424,
+        "5": 3205440
+      },
+      "chunks_written_by_level": {
+        "0": 0,
+        "1": 0,
+        "2": 936,
+        "3": 210,
+        "4": 40,
+        "5": 12
+      }
+    },
+    "wall_seconds": 2200.7320267329924
+  },
+  "PHerc0211": {
+    "vol_shape_zyx": [
+      19416,
+      7948,
+      7948
+    ],
+    "z_band": [
+      7424,
+      9472
+    ],
+    "solve_stats": {
+      "total_seconds": 171.03497352599516,
+      "stage1_seconds": 16.838395451020915,
+      "coarse_grid_shape": [
+        37,
+        62,
+        97
+      ],
+      "occupied_voxels": 82049,
+      "valid_gradient_samples": 49206100,
+      "s_theta": 1.0,
+      "c_harm": 0.6461742104034501,
+      "cg_info": 0,
+      "poisson_edge_rms": 0.4930034342167832,
+      "stage2_seconds": 37.9122544490092,
+      "num_train_pairs": 5409189,
+      "levels": [
+        {
+          "spacing": 64.0,
+          "shape": [
+            37,
+            62,
+            97
+          ],
+          "steps": 80,
+          "median_abs_pair_residual": 0.23276615142822266,
+          "seconds": 5.3837580799881835
+        },
+        {
+          "spacing": 32.0,
+          "shape": [
+            73,
+            123,
+            193
+          ],
+          "steps": 80,
+          "median_abs_pair_residual": 0.13695359230041504,
+          "seconds": 6.855422138993163
+        },
+        {
+          "spacing": 24.0,
+          "shape": [
+            97,
+            164,
+            257
+          ],
+          "steps": 90,
+          "median_abs_pair_residual": 0.10748505592346191,
+          "seconds": 9.313363708992256
+        }
+      ],
+      "stage3_seconds": 101.57194689800963,
+      "raw_rays": 3110898,
+      "raw_crossings": 54624561,
+      "purified_rays": 3430188,
+      "purified_crossings": 52894412,
+      "rays_reoriented": 0,
+      "corrupted_intervals_split": 2049439,
+      "interval_err_p50": 0.0847418062072518,
+      "interval_err_p90": 0.31015193251401757,
+      "interval_err_p99": 2.950816347219399,
+      "curl_rms": 0.9629546403884888,
+      "curl_finite_voxels": 73091
+    },
+    "detected_chirality": "ACW (s_theta=+1)",
+    "segment_eval": {
+      "num_segments_eval": 1,
+      "eval_points": 22420,
+      "windsync_median_sheet_std": 11.959535813597952,
+      "windsync_mean_sheet_std": 11.959535813597952,
+      "windsync_acc_050w": 0.03889384478144514,
+      "windsync_acc_025w": 0.0191793041926851,
+      "median_curl_at_segments": 0.6703535342905056,
+      "raw_knn_median_sheet_std": 24.951466517341064,
+      "raw_knn_mean_jump_rate": 0.9661893929256434
+    },
+    "heldout_ray_split_eval": {
+      "train_rays": 1556697,
+      "heldout_rays": 1554201,
+      "heldout_intervals": 200000,
+      "heldout_interval_mae": 0.2074332254217114,
+      "heldout_interval_med_ae": 0.08603482312796412,
+      "heldout_interval_p90": 0.3142471707159706,
+      "heldout_acc_025w": 0.858085,
+      "heldout_acc_050w": 0.94626
+    },
+    "vc3d_zarr": {
+      "out_zarr_path": "winding_field_vc3d.ome.zarr",
+      "full_shape_zyx": [
+        19416,
+        7948,
+        7948
+      ],
+      "z_band": [
+        7424,
+        9472
+      ],
+      "levels": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "winding_scale": 256.0,
+      "winding_offset": 133.0,
+      "s_theta": 1.0,
+      "min_winding": -131.4914093017578,
+      "max_winding": 45.3365364074707,
+      "valid_voxels_by_level": {
+        "2": 768844288,
+        "3": 96266496,
+        "4": 12073600,
+        "5": 1519296
+      },
+      "chunks_written_by_level": {
+        "0": 0,
+        "1": 0,
+        "2": 585,
+        "3": 105,
+        "4": 24,
+        "5": 8
+      }
+    },
+    "wall_seconds": 975.7378692950006
+  },
+  "PHerc0139": {
+    "vol_shape_zyx": [
+      20974,
+      6621,
+      6621
+    ],
+    "z_band": [
+      4096,
+      6144
+    ],
+    "solve_stats": {
+      "total_seconds": 178.26877212300315,
+      "stage1_seconds": 18.449818818015046,
+      "coarse_grid_shape": [
+        37,
+        75,
+        81
+      ],
+      "occupied_voxels": 94447,
+      "valid_gradient_samples": 50858206,
+      "s_theta": 1.0,
+      "c_harm": 1.483512238999519,
+      "cg_info": 0,
+      "poisson_edge_rms": 0.37126356731964094,
+      "stage2_seconds": 46.65163671199116,
+      "num_train_pairs": 5650249,
+      "levels": [
+        {
+          "spacing": 64.0,
+          "shape": [
+            37,
+            75,
+            81
+          ],
+          "steps": 80,
+          "median_abs_pair_residual": 0.24099814891815186,
+          "seconds": 13.505758257000707
+        },
+        {
+          "spacing": 32.0,
+          "shape": [
+            73,
+            149,
+            161
+          ],
+          "steps": 80,
+          "median_abs_pair_residual": 0.12285137176513672,
+          "seconds": 6.88413970998954
+        },
+        {
+          "spacing": 24.0,
+          "shape": [
+            97,
+            198,
+            214
+          ],
+          "steps": 90,
+          "median_abs_pair_residual": 0.08775210380554199,
+          "seconds": 9.352563293999992
+        }
+      ],
+      "stage3_seconds": 97.26957909800694,
+      "raw_rays": 3515776,
+      "raw_crossings": 58118986,
+      "purified_rays": 3972126,
+      "purified_crossings": 57418627,
+      "rays_reoriented": 0,
+      "corrupted_intervals_split": 1156709,
+      "interval_err_p50": 0.07563000264392566,
+      "interval_err_p90": 0.24100859630123647,
+      "interval_err_p99": 1.7027821057416133,
+      "curl_rms": 0.8479508757591248,
+      "curl_finite_voxels": 84747
+    },
+    "detected_chirality": "ACW (s_theta=+1)",
+    "segment_eval": {
+      "num_segments_eval": 16,
+      "eval_points": 661711,
+      "windsync_median_sheet_std": 10.736979310170533,
+      "windsync_mean_sheet_std": 10.335929242144683,
+      "windsync_acc_050w": 0.024987380687389107,
+      "windsync_acc_025w": 0.012533493967806238,
+      "median_curl_at_segments": 0.6947394593228089,
+      "raw_knn_median_sheet_std": 32.09172911742985,
+      "raw_knn_mean_jump_rate": 0.9891990156040134
+    },
+    "heldout_ray_split_eval": {
+      "train_rays": 1759283,
+      "heldout_rays": 1756493,
+      "heldout_intervals": 200000,
+      "heldout_interval_mae": 0.15084901767383344,
+      "heldout_interval_med_ae": 0.07675980548343525,
+      "heldout_interval_p90": 0.24519707940841215,
+      "heldout_acc_025w": 0.90374,
+      "heldout_acc_050w": 0.970775
+    },
+    "vc3d_zarr": {
+      "out_zarr_path": "winding_field_vc3d.ome.zarr",
+      "full_shape_zyx": [
+        20974,
+        6621,
+        6621
+      ],
+      "z_band": [
+        4096,
+        6144
+      ],
+      "levels": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "winding_scale": 256.0,
+      "winding_offset": 115.0,
+      "s_theta": 1.0,
+      "min_winding": -113.1421890258789,
+      "max_winding": 28.34449577331543,
+      "valid_voxels_by_level": {
+        "2": 777208320,
+        "3": 97308928,
+        "4": 12203136,
+        "5": 1535296
+      },
+      "chunks_written_by_level": {
+        "0": 0,
+        "1": 0,
+        "2": 440,
+        "3": 72,
+        "4": 9,
+        "5": 4
+      }
+    },
+    "wall_seconds": 1068.385496709001
+  },
+  "PHerc0826": {
+    "vol_shape_zyx": [
+      16920,
+      8169,
+      8169
+    ],
+    "z_band": [
+      8192,
+      10240
+    ],
+    "solve_stats": {
+      "total_seconds": 235.02838927900302,
+      "stage1_seconds": 18.528122888004873,
+      "coarse_grid_shape": [
+        37,
+        68,
+        114
+      ],
+      "occupied_voxels": 98380,
+      "valid_gradient_samples": 35306704,
+      "s_theta": 1.0,
+      "c_harm": 2.748055359539355,
+      "cg_info": 0,
+      "poisson_edge_rms": 0.6169054874948527,
+      "stage2_seconds": 39.32437519499217,
+      "num_train_pairs": 4825875,
+      "levels": [
+        {
+          "spacing": 64.0,
+          "shape": [
+            37,
+            68,
+            114
+          ],
+          "steps": 80,
+          "median_abs_pair_residual": 0.2287135124206543,
+          "seconds": 5.534404632984661
+        },
+        {
+          "spacing": 32.0,
+          "shape": [
+            73,
+            135,
+            227
+          ],
+          "steps": 80,
+          "median_abs_pair_residual": 0.12166780233383179,
+          "seconds": 7.327710117999231
+        },
+        {
+          "spacing": 24.0,
+          "shape": [
+            97,
+            180,
+            302
+          ],
+          "steps": 90,
+          "median_abs_pair_residual": 0.09203386306762695,
+          "seconds": 9.98342263000086
+        }
+      ],
+      "stage3_seconds": 163.3068453790038,
+      "raw_rays": 4210217,
+      "raw_crossings": 47182536,
+      "purified_rays": 4567740,
+      "purified_crossings": 43836519,
+      "rays_reoriented": 9256,
+      "corrupted_intervals_split": 3703540,
+      "interval_err_p50": 0.09278909793245926,
+      "interval_err_p90": 0.5440881474867163,
+      "interval_err_p99": 5.169439957939633,
+      "curl_rms": 1.0438891649246216,
+      "curl_finite_voxels": 75665
+    },
+    "detected_chirality": "ACW (s_theta=+1)",
+    "segment_eval": {
+      "num_segments": 0
+    },
+    "heldout_ray_split_eval": {
+      "train_rays": 2106232,
+      "heldout_rays": 2103985,
+      "heldout_intervals": 200000,
+      "heldout_interval_mae": 0.33696918095124184,
+      "heldout_interval_med_ae": 0.09479168374268754,
+      "heldout_interval_p90": 0.5503350239554552,
+      "heldout_acc_025w": 0.792285,
+      "heldout_acc_050w": 0.891675
+    },
+    "vc3d_zarr": {
+      "out_zarr_path": "winding_field_vc3d.ome.zarr",
+      "full_shape_zyx": [
+        16920,
+        8169,
+        8169
+      ],
+      "z_band": [
+        8192,
+        10240
+      ],
+      "levels": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "winding_scale": 256.0,
+      "winding_offset": 129.0,
+      "s_theta": 1.0,
+      "min_winding": -127.88312530517578,
+      "max_winding": 26.37236976623535,
+      "valid_voxels_by_level": {
+        "2": 993821184,
+        "3": 124412160,
+        "4": 15597696,
+        "5": 1961280
+      },
+      "chunks_written_by_level": {
+        "0": 0,
+        "1": 0,
+        "2": 540,
+        "3": 80,
+        "4": 12,
+        "5": 4
+      }
+    },
+    "wall_seconds": 1241.741512157023
+  }
+}

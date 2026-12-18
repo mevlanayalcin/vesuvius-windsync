@@ -7,6 +7,7 @@
 - **Global 3D Field Integration & Auto-Chirality (`PHercParis4`, `--spiral-sense auto` -> `s_theta = -1.0`, CPU `213.2s`):** Turns single-ray probes (covering `1.78%–4.43%` of cross-ray human point pairs within `r <= 8..12` voxels) into dense **`99.76%` bounding-box domain coverage** (`16,230 / 16,269` human `relative_windings.json` pairs, **`73.07%` exact**, **`96.25%` within ±1 wrap**, **`MAE = 0.420`**, `r = 0.99858`), cuts pooled `985,074`-vertex `verified_patches_100226` MAE by **`-69.3%`** vs `s_theta = +1` (`1.653 -> 0.507` wraps, `+13.8 pp` within `0.50` from `47.61%` to `61.40%`, driven mainly by fixing the `2`-wrap/turn artifact on `193,297`-vertex multi-turn sheet `0000_low_band_final` [`19.6%` of vertices], alongside patch-level median std `0.349 -> 0.338` and mean patch within-0.50 `78.44% -> 79.24%`), lowers `same_windings` median deviation to **`0.200`** (`95.8% < 1.0`), reaches **`0.287 /1k`** fiber drift, and orders relative-pair MAE monotonically from **`0.358` (Q1)** to **`0.517` (Q4)** via the unsupervised interval-residual atlas.
 - **Unified Downstream `fit_spiral.py` Benchmark (`PHercParis4`, 5 Arms × 3 Seeds):** Adding continuous 3D field supervision (`fibers_plus_windsync`) outperforms `fibers_plus_raw` by **`-41.8%`** on `relative_windings` MAE (`1.201 -> 0.699`), **`-62.4%`** on `same_windings` median deviation (`0.988 -> 0.371`), **`-42.0%`** on fiber drift (`1.020 -> 0.592 /1k`), **`-35.2%`** on `abs_winding` MAE (`0.594 -> 0.385`), and **`+76.0%`** on strict `verified_patches_100226` satisfied area (`16.19% -> 28.49%`; **`+224.4%` / `3.24×`** vs `fibers_only` at `8.78%`). **`windsync_field` alone** (no fibers) beats `fibers_plus_raw` on every evaluated metric (**`-36.0%`** RW MAE, **`-64.4%`** same-sheet, **`-20.9%`** fiber drift, **`+73.4%`** strict area `28.08%` vs `16.19%`).
 - **Unseen Second Public Scroll Generalization (`PHerc0332`, `ACW`, `--spiral-sense auto` -> `s_theta = +1.0`):** On `PHerc0332` (`z=[1800, 4500)`), `auto` selects `s_theta = +1.0` (`c_harm = +0.687`, `31.8s` solve — matching ScrollPrize's horizontal `x -> -x` flip in `ACW` transforms), lifting pure winding-only `fit_spiral.py` slice-line accuracy **`3.89×`** (`f05_cens 11.13% -> 43.25%`), slice coverage `54.31% -> 99.36%`, and cutting sheet jumps `-53.2%`; added to a **multi-source `wc21` baseline** (`79,971` evaluated ROI patches + `181,462` fibers + `209` seam-anchor PCLs, `input_use_tracks=false`), WindSync cuts slice sheet jumps **`-11.7%`** (`0.733 -> 0.647 /1k`) while improving slice accuracy, held-out anchor off-rate (`30.54% -> 30.14%`), and training patch satisfaction (`17.84% -> 18.28%`, area-weighted `12.94% -> 13.43%`).
+- **`v3.0` Downstream `32 um` Ink Recovery, WSM Benchmark, `10.96B` encoded Level-2 bounding-box voxels & 4 Unseen Scrolls:** Unrolling full strips via [`ScrollPrize/villa`](https://github.com/ScrollPrize/villa) `render_tifxyz` and scoring with `Dataset001_Ink` (`ink-coverage-32um`) shows WindSync lifts foreground ink area **`+67.9%`** on `PHercParis4` Pure (`1.8588 -> 3.1205 cm^2`, text-line gaps `+32.5%`), **`+8.0%`** on `PHercParis4` +Fibers (`3.2824 -> 3.5456 cm^2`, line gaps `+24.3%`, column score **`+64.2%`**), and **`+98.3%`** on `PHerc0332` Pure (`0.3663 -> 0.7265 cm^2`, line gaps `+62.4%`), while on heavily patch-constrained `PHerc0332 WC21` column score improves **`+65.3%`** (`0.0594 -> 0.0982`) with raw ink area `-7.1%` (`1.0153 -> 0.9433 cm^2`). Evaluating ScrollPrize's local `winding_surface_model` (`atlas_joint_192_v4_step9000.pt`, `6/6` seeds per scroll on MI250X, `PHercParis4` and `PHerc0332` only) inside WindSync's whole-scroll field shows `2.209 cm^2` (`PHercParis4`) and `2.140 cm^2` (`PHerc0332`) grown area with `0.0074%` and `0.0079%` adjacent sheet jump rates. Finally, sparse dense-column evaluation on **4 additional unseen scrolls** (`PHerc0800`, `PHerc0211`, `PHerc0139`, `PHerc0826`) reaches **`89.17%–97.08%`** held-out same-sheet interval accuracy (`MAE = 0.1508–0.3370`) and exports **`10.96 billion`** `uint16` Level-2 OME-NGFF 0.4 Zarr v2 nonzero winding voxels including bounding-box infill across all 6 scrolls.
 
 Directly targets the [Vesuvius Challenge Open Problem on Winding Annotations](https://scrollprize.org/open_problems) and integrates with [`ScrollPrize/villa/spiral-fitting/winding_supervision.py`](https://github.com/ScrollPrize/villa/tree/main/spiral-fitting) and VC3D `PointCollections`.
 
@@ -131,7 +132,83 @@ Without any scroll-specific solver hyperparameter retuning, we evaluated `vesuvi
 
 ---
 
+### 8. v3.0 Release: Unrolled `32 um` Ink Recovery, WSM Benchmark, VC3D OME-Zarr Pyramid & 4 Unseen Scrolls
+
+All v3.0 outputs, VC3D-streamable sparse OME-Zarr v2 pyramids (`uint16`, `scale=1/256`, `0` = invalid background, levels `2..5`), coarse 3D `defect_atlas.zarr` volumes, purified `WindingInferenceStore` shards, and VC3D `PointCollections` are publicly released on Hugging Face at [**`mevlanayalcin/vesuvius-windsync-scrolls`**](https://huggingface.co/datasets/mevlanayalcin/vesuvius-windsync-scrolls) (`7,907` artifact files + `README.md` + `.gitattributes` = `7,909` Hub files, `14.8 GB`, anonymous `zarr.open` streaming verified).
+
+**What the voxel count measures.** The Level-2 counts include every nonzero encoded voxel (`uint16 > 0`) in the solver's rectangular bounding box inside `z_band`, including harmonic infill. They do not measure papyrus volume or direct probe coverage. On the separate coarse solver grid, probes occupy `1,075,004 / 2,916,144` cells (`36.9%`).
+
+| Scroll | Coarse cells with probes / total | Occupancy |
+| --- | ---: | ---: |
+| PHercParis4 | 572,143 / 1,610,532 | 35.5% |
+| PHerc0332 | 40,924 / 104,000 | 39.4% |
+| PHerc0800 | 187,061 / 467,495 | 40.0% |
+| PHerc0211 | 82,049 / 222,518 | 36.9% |
+| PHerc0139 | 94,447 / 224,775 | 42.0% |
+| PHerc0826 | 98,380 / 286,824 | 34.3% |
+
+#### 8a. Controlled `32 um` Papyrus Ink & `9.6 um` Unrolled Surface Recovery (`results/v3_ink_surfaces_summary.json`)
+Each controlled `seed=0` baseline vs WindSync pair is unrolled across scroll-specific winding ranges (`20:42` on PHercParis4 with crop `w026-032`, `16:36` on PHerc0332 with crop `w022-028`) at native `9.6 um` `.tifxyz` resolution, downsampled `3.33x` to `32 um`, and scored with ScrollPrize's 3-fold nnU-Net `Dataset001_Ink` ensemble (`scripts/eval_ink_and_surfaces.py`, using `ink_metrics/metrics.json` line/column regularity detectors):
+
+**Reproducing the v3 measurements.** The stored scores below predate the full-turn sampling fix. The updated renderer measures arc length through the start of the next winding and excludes that shared endpoint from the output. The inverse arc map uses 512 intervals per turn and monotone cubic interpolation (linear for coincident nodes) to reduce spacing variation on curved sheets. Strip widths can change. For a new comparison, render both arms into fresh output directories without `--reuse-renders` or `--skip-if-done`. The effect on real ink and readability scores is still unmeasured.
+
+| Controlled Pair (`seed=0`, `z`-matched) | Unrolled Surface Area (`cm^2`) | Detected Ink Area (`cm^2`) ↑ | Detected Line Gaps ↑ | Line Score (`overall_line_score`) | Detected Columns | Column Score (`overall_column_score`) ↑ |
+| --- | --- | --- | --- | --- | --- | --- |
+| **`PHercParis4` Pure (`raw -> windsync_field`)** | `672.59 -> 652.50` (`-3.0%`) | `1.8588 -> 3.1205` (**`+67.9%`**) | `570 -> 755` (**`+32.5%`**) | `0.4920 -> 0.4575` (`-7.0%`) | `48 -> 41` | `0.0628 -> 0.0700` (`+11.5%`) |
+| **`PHercParis4` +Fibers (`fibers_plus_raw -> fibers_plus_windsync`)** | `719.58 -> 714.80` (`-0.7%`) | `3.2824 -> 3.5456` (**`+8.0%`**) | `668 -> 830` (**`+24.3%`**) | `0.4699 -> 0.4724` (`+0.5%`) | `36 -> 44` (`+22.2%`) | `0.0643 -> 0.1055` (**`+64.2%`**) |
+| **`PHerc0332` Pure (`pure_raw -> pure_ws`)** | `172.54 -> 176.42` (`+2.2%`) | `0.3663 -> 0.7265` (**`+98.3%`**) | `170 -> 276` (**`+62.4%`**) | `0.6125 -> 0.6396` (`+4.4%`) | `27 -> 42` (`+55.6%`) | `0.0531 -> 0.0126` (`-76.2%`) |
+| **`PHerc0332` WC21 (`wc21_raw -> wc21_ws`)** | `196.88 -> 197.12` (`+0.1%`) | `1.0153 -> 0.9433` (`-7.1%`) | `204 -> 173` (`-15.2%`) | `0.6134 -> 0.5225` (`-14.8%`) | `31 -> 30` | `0.0594 -> 0.0982` (**`+65.3%`**) |
+
+**Detected ink as a fraction of unrolled area.** Each comparison uses the same scroll, winding range, z range and pixel size. Relative changes use unrounded JSON values. The detector measures foreground at a 0.5 threshold. Readable text recovery remains unverified.
+
+| Pair (seed 0) | Baseline | WindSync | Relative change |
+| --- | ---: | ---: | ---: |
+| PHercParis4 Pure | 0.2764% | 0.4782% | +73.04% |
+| PHercParis4 +Fibers | 0.4562% | 0.4960% | +8.74% |
+| PHerc0332 Pure | 0.2123% | 0.4118% | +93.99% |
+| PHerc0332 WC21 | 0.5157% | 0.4786% | −7.20% |
+
+Only the +Fibers pair improves both regularity scores and foreground fraction. The large PHerc0332 Pure foreground gain coincides with a lower column score. WC21 shows the reverse tradeoff. Each arm uses a single seed.
+
+#### 8b. WSM Grown Patch Consistency in WindSync Field (`atlas_joint_192_v4_step9000.pt`) & Whole-Scroll OME-Zarr (`results/v3_wsm_comparison.json`)
+Evaluates grown `192^3` WSM patches (`6/6` seeds on `PHercParis4` and `PHerc0332` only, `radius_tiles=4`, `max_tiles=81`, `MI250X` GPU) inside WindSync's global field (no two-method comparison of independent tracers) via `scripts/eval_winding_surface_model.py`, alongside full-band `windsync export-zarr` OME-Zarr v2 pyramid coverage (`levels 2..5`):
+
+| Scroll | WSM Grown Area (`6/6` Seeds, GPU) | WSM Mean Runtime / Seed | WSM Accepted / Total Tiles | WSM Median Winding Std (WindSync Field) | WSM Adjacent Jump Rate (`>0.5w`) ↓ | WindSync VC3D Level-2 Nonzero Bounding-Box Voxels (`uint16`) |
+| --- | --- | --- | --- | --- | --- | --- |
+| **`PHercParis4`** (`z_band=[7232, 17792)`) | `2.209 cm^2` (`0.368 / seed`) | `203.7s` | `481 / 497` | `0.407` wraps | **`0.0074%`** (`7.39e-5`) | **`6,432,774,480`** (`3,549` chunks, `5.3G`) |
+| **`PHerc0332`** (`z_band=[1792, 4608)`) | `2.140 cm^2` (`0.357 / seed`) | `196.8s` | `476 / 501` | `0.606` wraps | **`0.0079%`** (`7.89e-5`) | **`359,480,000`** (`288` chunks, `382M`) |
+
+The six runs per scroll returned 481 accepted and 16 rejected tile records on PHercParis4, and 476 accepted and 25 rejected on PHerc0332. The denominators include both outcomes. The growth setting `max_tiles=81` does not describe the number of records returned per seed. The local `192^3` patches show `>99.99%` adjacent-edge continuity in the WindSync field. This local measure cannot establish global sheet correctness. The two scrolls account for `6.79 billion` nonzero Level-2 bounding-box voxels (`10.96 billion` across all 6 scrolls).
+
+- **Cross-scroll OME-Zarr & `WindingInferenceStore` verification:** All 6 staged `purified_winding_inference/` stores pass runtime `WindingInferenceStore(..., verify=True)`, `sample_adjacent(256)`, and `sample_relative(256, 1, 10)` reads (`22.67M`, `1.20M`, `117.00M`, `52.89M`, `57.42M`, `43.84M` crossings) and `PointCollections` schema validation (`vc_pointcollections_json_version == "1"`, `n_nan=0`, `n_above_q50=0`); all 6 `vc3d_winding.ome.zarr` pyramids (`levels 2..5` populated, `0..1` empty) have `"complete": true` and pass runtime `zarr.open` mid-slice reads (OME-Zarr pyramids are schema-checked against `ScrollPrize/villa` metadata and have not been runtime-loaded inside the C++ VC3D desktop GUI). Derived scroll outputs on Hugging Face carry upstream `CC BY-NC 4.0` attribution (`EduceLab` / `Vesuvius Challenge` / `ScrollPrize`).
+
+#### 8c. Unseen Multi-Scroll Generalization Across 4 Additional Public Scrolls (`results/v3_multiscroll_eval.json`)
+Without any hyperparameter changes (`scripts/run_multiscroll_eval.py`, dense column sampling `--column-step 6 --fg-threshold 40.0` over `2,048`-slice Z bands), `vesuvius-windsync` generalizes to 4 completely unseen scrolls using only public `winding_surface_model` probes and `umbilicus.json`:
+
+| Unseen Scroll | Volume Shape `(Z, Y, X)` | Z Band Evaluated | `--spiral-sense auto` (`c_harm`) | Rays / Crossings | Held-Out Ray-Split MAE ↓ | Held-Out Acc (`@0.25w` / `@0.50w`) ↑ | Segment Eval (WindSync `std` in windings & `acc@0.5w` vs Unregistered 1-NN) | VC3D L2 Nonzero Bounding-Box Voxels (`uint16`) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **`PHerc0800`** | `[24298, 9867, 9867]` | `[10752, 12800)` | `CW` (`s=-1`, `-2.1388`) | `6,955,827` / `121,747,345` | `0.2353` (`med 0.1027`) | `80.23%` / **`92.49%`** | `6` segs: `8.39` (`acc@0.5w 3.65%`, `0.25w 1.91%`; 1-NN `15.82`, curl `0.784`) | `1,628,193,280` |
+| **`PHerc0211`** | `[19416, 7948, 7948]` | `[7424, 9472)` | `ACW` (`s=+1`, `+0.6462`) | `3,110,898` / `54,624,561` | `0.2074` (`med 0.0860`) | `85.81%` / **`94.63%`** | `1` seg: `11.96` (`acc@0.5w 3.89%`, `0.25w 1.92%`; 1-NN `24.95`, curl `0.670`) | `768,844,288` |
+| **`PHerc0139`** | `[20974, 6621, 6621]` | `[4096, 6144)` | `ACW` (`s=+1`, `+1.4835`) | `3,515,776` / `58,118,986` | `0.1508` (`med 0.0768`) | `90.37%` / **`97.08%`** | `16` segs: `10.74` (`acc@0.5w 2.50%`, `0.25w 1.25%`; 1-NN `32.09`, curl `0.695`) | `777,208,320` |
+| **`PHerc0826`** | `[16920, 8169, 8169]` | `[8192, 10240)` | `ACW` (`s=+1`, `+2.7481`) | `4,210,217` / `47,182,536` | `0.3370` (`med 0.0948`) | `79.23%` / **`89.17%`** | Blind unsupervised (`0` segs in band) | `993,821,184` |
+
+*(Segment evaluation unwraps WindSync across public `.tifxyz` segments inside `z_band` and reports median within-segment `std` in windings alongside `acc@0.5w`/`acc@0.25w` (`3.65%/1.91%`, `3.89%/1.92%`, `2.50%/1.25%`), reflecting global drift / multi-turn extent relative to reference segments when solved solely from raw probes; the `1-NN` baseline [`cKDTree.query(..., distance_upper_bound=24.0)`] looks up unregistered raw discrete crossings with `96.6%–98.9%` jump rate; `PHerc0826` has no reference segments inside `[8192, 10240)` and runs purely blind.)*
+
+---
+
 ## Visual Results
+
+### v3.0 Figures (`scripts/generate_v3_figures.py`)
+
+| `PHercParis4` CT XY, `9.6 um` Fiber Weave & `32 um` Ink Overlay | Controlled `32 um` Ink Metrics & Held-Out Generalization |
+| :---: | :---: |
+| ![v3 Papyrus Ink XY Comparison](assets/v3_papyrus_ink_xy_comparison.png) | ![v3 Ink Metrics Summary](assets/v3_ink_metrics_summary.png) |
+
+| Local `winding_surface_model` Patches vs `10.96B` Encoded Bounding-Box Voxels | 4 Unseen Scrolls (`PHerc0800`, `PHerc0211`, `PHerc0139`, `PHerc0826`) |
+| :---: | :---: |
+| ![v3 WSM vs WindSync Comparison](assets/v3_wsm_vs_windsync_comparison.png) | ![v3 Multiscroll Gallery](assets/v3_multiscroll_gallery.png) |
+
+### v2.0 Downstream & Unwrapping Benchmarks
 
 | PHercParis4 Unified 5-Arm A/B (3 Seeds) | PHerc0332 (`ACW`) Benchmark (`Pure` & `wc21`) |
 | :---: | :---: |
@@ -267,6 +344,29 @@ store = WindingInferenceStore(
     z_to_umbilicus_yx=umb,
 )
 sup = WindingFieldSupervision("./outputs/phercparis4/winding_field.npz", "./data/PHercParis4/umbilicus.json", device="cuda")
+```
+
+### Export VC3D OME-Zarr Pyramids & Query 3D Coordinates
+
+```bash
+# Export sparse uint16 OME-Zarr v2 pyramid (levels 0..5, 0 = invalid) + coarse 3D defect atlas
+windsync export-zarr \
+  --field ./outputs/phercparis4/winding_field.npz \
+  --umbilicus ./data/PHercParis4/umbilicus.json \
+  --out-zarr ./outputs/phercparis4/vc3d_winding.ome.zarr \
+  --full-shape 18946 8174 8174 \
+  --levels 2,3,4,5 \
+  --z-band 7232 17792 \
+  --defect-zarr ./outputs/phercparis4/defect_atlas.zarr
+
+# Query winding & defect values at 3D [z, y, x] points
+windsync query \
+  --field ./outputs/phercparis4/winding_field.npz \
+  --umbilicus ./data/PHercParis4/umbilicus.json \
+  --points-json ./points.json
+
+# Reproduce v3.0 publication figures from frozen results/ JSONs + raw evaluation assets
+python scripts/generate_v3_figures.py --results-dir results --raw-dir ./data/v3_raw --out-dir assets
 ```
 
 ---

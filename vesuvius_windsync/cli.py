@@ -24,6 +24,7 @@ from vesuvius_windsync.viz import (
     plot_same_windings_and_residuals,
     plot_winding_field_slices,
 )
+from vesuvius_windsync.zarr_export import export_vc3d_ome_zarr
 
 
 def _json_sanitize(obj: object) -> object:
@@ -51,6 +52,20 @@ def main(argv: list[str] | None = None) -> int:
     p_solve.add_argument("--visualize", action="store_true")
     p_solve.add_argument("--num-threads", type=int, default=32)
 
+    p_zarr = sub.add_parser("export-zarr", help="Export a WindingField NPZ as a VC3D-streamable OME-Zarr v2 pyramid (levels 0..5).")
+    p_zarr.add_argument("--field", required=True, help="Path to winding_field.npz.")
+    p_zarr.add_argument("--umbilicus", required=True, help="Path to umbilicus.json.")
+    p_zarr.add_argument("--out-zarr", required=True, help="Output OME-Zarr directory path.")
+    p_zarr.add_argument("--full-shape", required=True, nargs=3, type=int, metavar=("Z", "Y", "X"), help="Full L0 CT volume shape (Z Y X).")
+    p_zarr.add_argument("--levels", default="0,1,2,3,4,5", help="Comma-separated pyramid levels to populate (default: 0,1,2,3,4,5).")
+    p_zarr.add_argument("--z-band", nargs=2, type=int, default=None, metavar=("Z_LO", "Z_HI"), help="Optional L0 Z band [Z_LO, Z_HI).")
+    p_zarr.add_argument("--chunk-size", type=int, default=128)
+    p_zarr.add_argument("--winding-scale", type=float, default=256.0)
+    p_zarr.add_argument("--winding-offset", type=float, default=None)
+    p_zarr.add_argument("--compression", default="zstd", choices=("zstd", "blosc", "zlib", "none"))
+    p_zarr.add_argument("--defect-zarr", default=None, help="Optional output Zarr path for coarse curl/residual defect atlas.")
+    p_zarr.add_argument("--out-json", default=None, help="Optional output summary JSON path.")
+
     p_query = sub.add_parser("query", help="Evaluate continuous winding and defect scores at 3D points (JSON [[z,y,x],...]).")
     p_query.add_argument("--field", required=True, help="Path to winding_field.npz.")
     p_query.add_argument("--umbilicus", required=True, help="Path to umbilicus.json.")
@@ -58,6 +73,30 @@ def main(argv: list[str] | None = None) -> int:
     p_query.add_argument("--out-json", default=None, help="Optional output JSON path.")
 
     args = ap.parse_args(argv)
+
+    if args.cmd == "export-zarr":
+        field = WindingField.load(args.field)
+        umb = load_umbilicus(args.umbilicus)
+        req_levels = tuple(int(tok.strip()) for tok in str(args.levels).split(",") if tok.strip() != "")
+        summary = export_vc3d_ome_zarr(
+            field,
+            umb,
+            args.out_zarr,
+            full_shape_zyx=tuple(int(v) for v in args.full_shape),
+            levels=req_levels,
+            z_band=tuple(int(v) for v in args.z_band) if args.z_band is not None else None,
+            chunk_size=args.chunk_size,
+            winding_scale=args.winding_scale,
+            winding_offset=args.winding_offset,
+            compression=args.compression,
+            write_defect_zarr=args.defect_zarr,
+        )
+        text = json.dumps(_json_sanitize(summary), indent=2, allow_nan=False) + "\n"
+        if args.out_json:
+            Path(args.out_json).write_text(text)
+        else:
+            print(text, end="")
+        return 0
 
     if args.cmd == "query":
         def _finite_or_none(arr) -> list[float | None]:

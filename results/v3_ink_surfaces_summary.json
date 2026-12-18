@@ -1,0 +1,514 @@
+{
+  "paris4_fibers_plus_raw_s0": {
+    "arm_label": "paris4_fibers_plus_raw_s0",
+    "windings": [
+      20,
+      42
+    ],
+    "z_range": [
+      8500.0,
+      17000.0
+    ],
+    "pixel_size_um": 32.0,
+    "strip_shape_hw": [
+      2548,
+      27579
+    ],
+    "surface_area_cm2": 719.57803008,
+    "dr_per_winding_vx": 16.1308536529541,
+    "theta_yx_order": "sin_cos",
+    "hr_crop_shape_hw": [
+      3072,
+      26900
+    ],
+    "hr_tifxyz_dir": "paris4/fibers_plus_raw_s0/surface_ink/w026-032_9_6um.tifxyz",
+    "ink_metrics": {
+      "ink_dir": "paris4/fibers_plus_raw_s0/surface_ink/ink",
+      "model": "models/ink-coverage-32um",
+      "model_dir": "models/ink-coverage-32um",
+      "checkpoint": "checkpoint_final.pth",
+      "folds": [
+        0,
+        1,
+        2
+      ],
+      "fg_threshold": 0.5,
+      "col_width_px": 850.0,
+      "col_width_tol": 0.15,
+      "line_pitch_px": [
+        80.0,
+        120.0
+      ],
+      "total_fg_pixels": 320549,
+      "total_pixels": 70271292,
+      "overall_fg_fraction": 0.004561592520598597,
+      "overall_line_score": 0.469865896763497,
+      "overall_column_score": 0.06426340854339928,
+      "total_fg_area_cm2": 3.28242176,
+      "pixel_size_um": 32.0
+    },
+    "ink_detail_metrics": {
+      "fg_pixels": 320549,
+      "total_pixels": 70271292,
+      "fg_fraction": 0.004561592520598597,
+      "fg_area_cm2": 3.28242176,
+      "line_score": 0.469865896763497,
+      "line_median_pitch_px": 150,
+      "line_gap_count": 668,
+      "col_score": 0.06426340854339928,
+      "col_width_conformity": 0.08236059705034912,
+      "col_gap_contrast": 0.7802688523993268,
+      "col_count": 36,
+      "col_median_width_px": 272
+    },
+    "elapsed_seconds": 278.1337130799948
+  },
+  "paris4_fibers_plus_windsync_s0": {
+    "arm_label": "paris4_fibers_plus_windsync_s0",
+    "windings": [
+      20,
+      42
+    ],
+    "z_range": [
+      8500.0,
+      17000.0
+    ],
+    "pixel_size_um": 32.0,
+    "strip_shape_hw": [
+      2548,
+      27396
+    ],
+    "surface_area_cm2": 714.80328192,
+    "dr_per_winding_vx": 16.163345336914062,
+    "theta_yx_order": "sin_cos",
+    "hr_crop_shape_hw": [
+      3072,
+      26864
+    ],
+    "hr_tifxyz_dir": "paris4/fibers_plus_windsync_s0/surface_ink/w026-032_9_6um.tifxyz",
+    "ink_metrics": {
+      "ink_dir": "paris4/fibers_plus_windsync_s0/surface_ink/ink",
+      "model": "models/ink-coverage-32um",
+      "model_dir": "models/ink-coverage-32um",
+      "checkpoint": "checkpoint_final.pth",
+      "folds": [
+        0,
+        1,
+        2
+      ],
+      "fg_threshold": 0.5,
+      "col_width_px": 850.0,
+      "col_width_tol": 0.15,
+      "line_pitch_px": [
+        80.0,
+        120.0
+      ],
+      "total_fg_pixels": 346251,
+      "total_pixels": 69805008,
+      "overall_fg_fraction": 0.004960260157838532,
+      "overall_line_score": 0.4723632588832097,
+      "overall_column_score": 0.10554523292099878,
+      "total_fg_area_cm2": 3.5456102400000002,
+      "pixel_size_um": 32.0
+    },
+    "ink_detail_metrics": {
+      "fg_pixels": 346251,
+      "total_pixels": 69805008,
+      "fg_fraction": 0.004960260157838532,
+      "fg_area_cm2": 3.5456102400000002,
+      "line_score": 0.4723632588832097,
+      "line_median_pitch_px": 149,
+      "line_gap_count": 830,
+      "col_score": 0.10554523292099878,
+      "col_width_conformity": 0.14619170138316676,
+      "col_gap_contrast": 0.7219645980065992,
+      "col_count": 44,
+      "col_median_width_px": 257
+    },
+    "elapsed_seconds": 280.6938843780081
+  },
+  "paris4_raw_s0": {
+    "arm_label": "paris4_raw_s0",
+    "windings": [
+      20,
+      42
+    ],
+    "z_range": [
+      8500.0,
+      17000.0
+    ],
+    "pixel_size_um": 32.0,
+    "strip_shape_hw": [
+      2548,
+      25778
+    ],
+    "surface_area_cm2": 672.58720256,
+    "dr_per_winding_vx": 16.135862350463867,
+    "theta_yx_order": "sin_cos",
+    "hr_crop_shape_hw": [
+      3072,
+      25291
+    ],
+    "hr_tifxyz_dir": "paris4/raw_s0/surface_ink/w026-032_9_6um.tifxyz",
+    "ink_metrics": {
+      "ink_dir": "paris4/raw_s0/surface_ink/ink",
+      "model": "models/ink-coverage-32um",
+      "model_dir": "models/ink-coverage-32um",
+      "checkpoint": "checkpoint_final.pth",
+      "folds": [
+        0,
+        1,
+        2
+      ],
+      "fg_threshold": 0.5,
+      "col_width_px": 850.0,
+      "col_width_tol": 0.15,
+      "line_pitch_px": [
+        80.0,
+        120.0
+      ],
+      "total_fg_pixels": 181527,
+      "total_pixels": 65682344,
+      "overall_fg_fraction": 0.0027637107469855216,
+      "overall_line_score": 0.4920471023945142,
+      "overall_column_score": 0.06279168315274654,
+      "total_fg_area_cm2": 1.8588364800000001,
+      "pixel_size_um": 32.0
+    },
+    "ink_detail_metrics": {
+      "fg_pixels": 181527,
+      "total_pixels": 65682344,
+      "fg_fraction": 0.0027637107469855216,
+      "fg_area_cm2": 1.8588364800000001,
+      "line_score": 0.4920471023945142,
+      "line_median_pitch_px": 140,
+      "line_gap_count": 570,
+      "col_score": 0.06279168315274654,
+      "col_width_conformity": 0.08483768310138633,
+      "col_gap_contrast": 0.7401390615265455,
+      "col_count": 48,
+      "col_median_width_px": 206
+    },
+    "elapsed_seconds": 271.449122541002
+  },
+  "paris4_windsync_field_s0": {
+    "arm_label": "paris4_windsync_field_s0",
+    "windings": [
+      20,
+      42
+    ],
+    "z_range": [
+      8500.0,
+      17000.0
+    ],
+    "pixel_size_um": 32.0,
+    "strip_shape_hw": [
+      2548,
+      25008
+    ],
+    "surface_area_cm2": 652.49673216,
+    "dr_per_winding_vx": 16.121484756469727,
+    "theta_yx_order": "sin_cos",
+    "hr_crop_shape_hw": [
+      3072,
+      24639
+    ],
+    "hr_tifxyz_dir": "paris4/windsync_field_s0/surface_ink/w026-032_9_6um.tifxyz",
+    "ink_metrics": {
+      "ink_dir": "paris4/windsync_field_s0/surface_ink/ink",
+      "model": "models/ink-coverage-32um",
+      "model_dir": "models/ink-coverage-32um",
+      "checkpoint": "checkpoint_final.pth",
+      "folds": [
+        0,
+        1,
+        2
+      ],
+      "fg_threshold": 0.5,
+      "col_width_px": 850.0,
+      "col_width_tol": 0.15,
+      "line_pitch_px": [
+        80.0,
+        120.0
+      ],
+      "total_fg_pixels": 304735,
+      "total_pixels": 63720384,
+      "overall_fg_fraction": 0.004782378587046807,
+      "overall_line_score": 0.45752974235409416,
+      "overall_column_score": 0.07002259928685355,
+      "total_fg_area_cm2": 3.1204864,
+      "pixel_size_um": 32.0
+    },
+    "ink_detail_metrics": {
+      "fg_pixels": 304735,
+      "total_pixels": 63720384,
+      "fg_fraction": 0.004782378587046807,
+      "fg_area_cm2": 3.1204864,
+      "line_score": 0.45752974235409416,
+      "line_median_pitch_px": 148,
+      "line_gap_count": 755,
+      "col_score": 0.07002259928685355,
+      "col_width_conformity": 0.09581337611496672,
+      "col_gap_contrast": 0.7308227945421029,
+      "col_count": 41,
+      "col_median_width_px": 265
+    },
+    "elapsed_seconds": 267.7464436159935
+  },
+  "pherc0332_pure_raw_s0": {
+    "arm_label": "pherc0332_pure_raw_s0",
+    "windings": [
+      16,
+      36
+    ],
+    "z_range": [
+      1800.0,
+      4500.0
+    ],
+    "pixel_size_um": 32.0,
+    "strip_shape_hw": [
+      808,
+      20854
+    ],
+    "surface_area_cm2": 172.54432768,
+    "dr_per_winding_vx": 19.750946044921875,
+    "theta_yx_order": "sin_cos",
+    "hr_crop_shape_hw": [
+      1900,
+      22346
+    ],
+    "hr_tifxyz_dir": "pherc0332/pure_raw_s0/surface_ink/w022-028_9_6um.tifxyz",
+    "ink_metrics": {
+      "ink_dir": "pherc0332/pure_raw_s0/surface_ink/ink",
+      "model": "models/ink-coverage-32um",
+      "model_dir": "models/ink-coverage-32um",
+      "checkpoint": "checkpoint_final.pth",
+      "folds": [
+        0,
+        1,
+        2
+      ],
+      "fg_threshold": 0.5,
+      "col_width_px": 850.0,
+      "col_width_tol": 0.15,
+      "line_pitch_px": [
+        80.0,
+        120.0
+      ],
+      "total_fg_pixels": 35771,
+      "total_pixels": 16850032,
+      "overall_fg_fraction": 0.002122903980241699,
+      "overall_line_score": 0.6124917700778888,
+      "overall_column_score": 0.05306539611960707,
+      "total_fg_area_cm2": 0.36629504,
+      "pixel_size_um": 32.0
+    },
+    "ink_detail_metrics": {
+      "fg_pixels": 35771,
+      "total_pixels": 16850032,
+      "fg_fraction": 0.002122903980241699,
+      "fg_area_cm2": 0.36629504,
+      "line_score": 0.6124917700778888,
+      "line_median_pitch_px": 120,
+      "line_gap_count": 170,
+      "col_score": 0.05306539611960707,
+      "col_width_conformity": 0.06317096507252186,
+      "col_gap_contrast": 0.8400282639134397,
+      "col_count": 27,
+      "col_median_width_px": 204
+    },
+    "elapsed_seconds": 191.3771250740101
+  },
+  "pherc0332_pure_ws_s0": {
+    "arm_label": "pherc0332_pure_ws_s0",
+    "windings": [
+      16,
+      36
+    ],
+    "z_range": [
+      1800.0,
+      4500.0
+    ],
+    "pixel_size_um": 32.0,
+    "strip_shape_hw": [
+      808,
+      21322
+    ],
+    "surface_area_cm2": 176.41652224,
+    "dr_per_winding_vx": 19.94989585876465,
+    "theta_yx_order": "sin_cos",
+    "hr_crop_shape_hw": [
+      1900,
+      22687
+    ],
+    "hr_tifxyz_dir": "pherc0332/pure_ws_s0/surface_ink/w022-028_9_6um.tifxyz",
+    "ink_metrics": {
+      "ink_dir": "pherc0332/pure_ws_s0/surface_ink/ink",
+      "model": "models/ink-coverage-32um",
+      "model_dir": "models/ink-coverage-32um",
+      "checkpoint": "checkpoint_final.pth",
+      "folds": [
+        0,
+        1,
+        2
+      ],
+      "fg_threshold": 0.5,
+      "col_width_px": 850.0,
+      "col_width_tol": 0.15,
+      "line_pitch_px": [
+        80.0,
+        120.0
+      ],
+      "total_fg_pixels": 70949,
+      "total_pixels": 17228176,
+      "overall_fg_fraction": 0.00411819568130718,
+      "overall_line_score": 0.6395695612793383,
+      "overall_column_score": 0.012649106480821739,
+      "total_fg_area_cm2": 0.72651776,
+      "pixel_size_um": 32.0
+    },
+    "ink_detail_metrics": {
+      "fg_pixels": 70949,
+      "total_pixels": 17228176,
+      "fg_fraction": 0.00411819568130718,
+      "fg_area_cm2": 0.72651776,
+      "line_score": 0.6395695612793383,
+      "line_median_pitch_px": 111,
+      "line_gap_count": 276,
+      "col_score": 0.012649106480821739,
+      "col_width_conformity": 0.015348979226041804,
+      "col_gap_contrast": 0.8241008274583281,
+      "col_count": 42,
+      "col_median_width_px": 187
+    },
+    "elapsed_seconds": 191.7916232040152
+  },
+  "pherc0332_wc21_raw_s0": {
+    "arm_label": "pherc0332_wc21_raw_s0",
+    "windings": [
+      16,
+      36
+    ],
+    "z_range": [
+      1800.0,
+      4500.0
+    ],
+    "pixel_size_um": 32.0,
+    "strip_shape_hw": [
+      808,
+      23795
+    ],
+    "surface_area_cm2": 196.8779264,
+    "dr_per_winding_vx": 19.862648010253906,
+    "theta_yx_order": "sin_cos",
+    "hr_crop_shape_hw": [
+      1900,
+      25762
+    ],
+    "hr_tifxyz_dir": "pherc0332/wc21_raw_s0/surface_ink/w022-028_9_6um.tifxyz",
+    "ink_metrics": {
+      "ink_dir": "pherc0332/wc21_raw_s0/surface_ink/ink",
+      "model": "models/ink-coverage-32um",
+      "model_dir": "models/ink-coverage-32um",
+      "checkpoint": "checkpoint_final.pth",
+      "folds": [
+        0,
+        1,
+        2
+      ],
+      "fg_threshold": 0.5,
+      "col_width_px": 850.0,
+      "col_width_tol": 0.15,
+      "line_pitch_px": [
+        80.0,
+        120.0
+      ],
+      "total_fg_pixels": 99152,
+      "total_pixels": 19226360,
+      "overall_fg_fraction": 0.005157086416773638,
+      "overall_line_score": 0.6133657286563741,
+      "overall_column_score": 0.059414646775512475,
+      "total_fg_area_cm2": 1.01531648,
+      "pixel_size_um": 32.0
+    },
+    "ink_detail_metrics": {
+      "fg_pixels": 99152,
+      "total_pixels": 19226360,
+      "fg_fraction": 0.005157086416773638,
+      "fg_area_cm2": 1.01531648,
+      "line_score": 0.6133657286563741,
+      "line_median_pitch_px": 120,
+      "line_gap_count": 204,
+      "col_score": 0.059414646775512475,
+      "col_width_conformity": 0.06919220232399326,
+      "col_gap_contrast": 0.8586899214062118,
+      "col_count": 31,
+      "col_median_width_px": 235
+    },
+    "elapsed_seconds": 195.8540111629991
+  },
+  "pherc0332_wc21_ws_s0": {
+    "arm_label": "pherc0332_wc21_ws_s0",
+    "windings": [
+      16,
+      36
+    ],
+    "z_range": [
+      1800.0,
+      4500.0
+    ],
+    "pixel_size_um": 32.0,
+    "strip_shape_hw": [
+      808,
+      23824
+    ],
+    "surface_area_cm2": 197.11787008000002,
+    "dr_per_winding_vx": 19.866207122802734,
+    "theta_yx_order": "sin_cos",
+    "hr_crop_shape_hw": [
+      1900,
+      25800
+    ],
+    "hr_tifxyz_dir": "pherc0332/wc21_ws_s0/surface_ink/w022-028_9_6um.tifxyz",
+    "ink_metrics": {
+      "ink_dir": "pherc0332/wc21_ws_s0/surface_ink/ink",
+      "model": "models/ink-coverage-32um",
+      "model_dir": "models/ink-coverage-32um",
+      "checkpoint": "checkpoint_final.pth",
+      "folds": [
+        0,
+        1,
+        2
+      ],
+      "fg_threshold": 0.5,
+      "col_width_px": 850.0,
+      "col_width_tol": 0.15,
+      "line_pitch_px": [
+        80.0,
+        120.0
+      ],
+      "total_fg_pixels": 92122,
+      "total_pixels": 19249792,
+      "overall_fg_fraction": 0.004785610151008385,
+      "overall_line_score": 0.5224689311770528,
+      "overall_column_score": 0.09822574649557048,
+      "total_fg_area_cm2": 0.94332928,
+      "pixel_size_um": 32.0
+    },
+    "ink_detail_metrics": {
+      "fg_pixels": 92122,
+      "total_pixels": 19249792,
+      "fg_fraction": 0.004785610151008385,
+      "fg_area_cm2": 0.94332928,
+      "line_score": 0.5224689311770528,
+      "line_median_pitch_px": 132,
+      "line_gap_count": 173,
+      "col_score": 0.09822574649557048,
+      "col_width_conformity": 0.1131749753034784,
+      "col_gap_contrast": 0.8679104743091693,
+      "col_count": 30,
+      "col_median_width_px": 226
+    },
+    "elapsed_seconds": 195.52758713901858
+  }
+}

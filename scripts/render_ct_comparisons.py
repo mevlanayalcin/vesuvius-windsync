@@ -289,14 +289,22 @@ class ZarrVolumeSlabReader:
         if idx.shape[0] == 0:
             return out
         chunk = np.asarray(self.spec.chunks, dtype=np.int64)
-        unique, inverse = np.unique(idx // chunk, axis=0, return_inverse=True)
-        order = np.argsort(inverse, kind="stable")
-        bounds = np.searchsorted(inverse[order], np.arange(len(unique) + 1))
-        for slot, key in enumerate(unique):
-            selection = order[bounds[slot] : bounds[slot + 1]]
-            if selection.size == 0:
-                continue
-            values = self.read_chunk((int(key[0]), int(key[1]), int(key[2])))
+        cidx = idx // chunk
+        c0 = cidx.min(axis=0)
+        rel = cidx - c0
+        sy = int(rel[:, 1].max()) + 1
+        sx = int(rel[:, 2].max()) + 1
+        flat_cid = (rel[:, 0] * sy + rel[:, 1]) * sx + rel[:, 2]
+        order = np.argsort(flat_cid, kind="mergesort")
+        sorted_cid = flat_cid[order]
+        breaks = np.flatnonzero(sorted_cid[1:] != sorted_cid[:-1]) + 1
+        starts = np.r_[0, breaks]
+        ends = np.r_[breaks, len(sorted_cid)]
+        for start, end in zip(starts, ends):
+            selection = order[start:end]
+            key = cidx[selection[0]]
+            kz, ky, kx = int(key[0]), int(key[1]), int(key[2])
+            values = self.read_chunk((kz, ky, kx))
             local = np.minimum(idx[selection] - key * chunk, np.asarray(values.shape, dtype=np.int64) - 1)
             out[selection] = values[local[:, 0], local[:, 1], local[:, 2]]
         return out
@@ -314,6 +322,12 @@ class ZarrVolumeSlabReader:
             raise ValueError(f"expected (N, 3) zyx coordinates, got shape {points.shape}")
         if points.shape[0] == 0:
             return np.zeros((0,), dtype=np.float32)
+        if not single and points.shape[0] > 262_144:
+            out = np.empty((points.shape[0],), dtype=np.float32)
+            for start in range(0, points.shape[0], 262_144):
+                end = min(points.shape[0], start + 262_144)
+                out[start:end] = self.sample_trilinear(points[start:end])
+            return out
 
         shape = np.asarray(self.spec.shape, dtype=np.int64)
         upper = (shape - 1.0).astype(np.float64)
