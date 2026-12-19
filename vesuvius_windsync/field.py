@@ -433,19 +433,19 @@ def solve_stage1_poisson(
     return field, stats
 
 
-def refine_stage2_huber(
-    stage1_field: WindingField,
+def _sample_refine_pairs(
     store: WindingStoreData,
     umbilicus_fn: Callable[[np.ndarray | float], np.ndarray],
-    cfg: FieldConfig | None = None,
-    *,
-    geom: dict[str, np.ndarray] | None = None,
-) -> tuple[WindingField, dict[str, Any]]:
-    """Stage 2: Coarse-to-fine exact trilinear ray-pair Huber refinement with thin-plate smoothing."""
-    cfg = cfg or FieldConfig()
-    torch.set_num_threads(max(1, int(cfg.num_threads)))
-    t0 = time.perf_counter()
-    geom = geom or _extract_ray_intervals(store, umbilicus_fn)
+    cfg: FieldConfig,
+    geom: dict[str, np.ndarray],
+    field: WindingField,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Sample adjacent + multi-distance ray pairs and drop pairs contradicting ``field``.
+
+    Returns ``(p1, p2, dw, dth)``: pair endpoints in zyx order, observed oriented winding
+    differences, and wrapped azimuthal differences.  Shared by the v3 Huber refinement and the
+    v4 SINA refinement so both see identical pair sets and outlier filtering.
+    """
     pos = geom["pos"]
     iv = geom["iv"]
     iv_r = geom["iv_r"]
@@ -490,14 +490,31 @@ def refine_stage2_huber(
     th2 = np.arctan2(p2[:, 1] - u2[:, 0], p2[:, 2] - u2[:, 1])
     dth = np.arctan2(np.sin(th2 - th1), np.cos(th2 - th1))
 
-    s_th = stage1_field.s_theta
-    origin_zyx = stage1_field.origin_zyx
-    span_zyx = stage1_field.span_zyx
-    # Reject pairs contradicting the Stage 1 Helmholtz-Hodge global field (flipped blind rays / major skips)
-    s1_dw = stage1_field.predict_relative(p1, p2, umbilicus_fn)
+    # Reject pairs contradicting the reference global field (flipped blind rays / major skips)
+    s1_dw = field.predict_relative(p1, p2, umbilicus_fn)
     consistent = np.isfinite(s1_dw) & (np.abs(s1_dw - dw) <= (1.2 + 0.25 * np.abs(dw)))
     if np.mean(consistent) >= 0.5 and int(np.sum(consistent)) >= 64:
         p1, p2, dw, dth = p1[consistent], p2[consistent], dw[consistent], dth[consistent]
+    return p1, p2, dw, dth
+
+
+def refine_stage2_huber(
+    stage1_field: WindingField,
+    store: WindingStoreData,
+    umbilicus_fn: Callable[[np.ndarray | float], np.ndarray],
+    cfg: FieldConfig | None = None,
+    *,
+    geom: dict[str, np.ndarray] | None = None,
+) -> tuple[WindingField, dict[str, Any]]:
+    """Stage 2: Coarse-to-fine exact trilinear ray-pair Huber refinement with thin-plate smoothing."""
+    cfg = cfg or FieldConfig()
+    torch.set_num_threads(max(1, int(cfg.num_threads)))
+    t0 = time.perf_counter()
+    geom = geom or _extract_ray_intervals(store, umbilicus_fn)
+    p1, p2, dw, dth = _sample_refine_pairs(store, umbilicus_fn, cfg, geom, stage1_field)
+    s_th = stage1_field.s_theta
+    origin_zyx = stage1_field.origin_zyx
+    span_zyx = stage1_field.span_zyx
 
     g1_all = _normalize_xyz_for_grid_sample(p1, origin_zyx, span_zyx)
     g2_all = _normalize_xyz_for_grid_sample(p2, origin_zyx, span_zyx)

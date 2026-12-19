@@ -6,6 +6,7 @@ import json
 import math
 from pathlib import Path
 
+from vesuvius_windsync.aniso_v4 import AnisoV4Config, solve_winding_field_v4
 from vesuvius_windsync.eval import run_full_evaluation
 from vesuvius_windsync.field import (
     FieldConfig,
@@ -51,6 +52,13 @@ def main(argv: list[str] | None = None) -> int:
     p_solve.add_argument("--no-verify", action="store_true")
     p_solve.add_argument("--visualize", action="store_true")
     p_solve.add_argument("--num-threads", type=int, default=32)
+    p_solve.add_argument("--ct-zarr", default=None, help="Optional CT OME-Zarr level (e.g. vol.zarr/2); enables the v4.0 CT-guided solver.")
+    p_solve.add_argument("--ct-scale", type=float, default=4.0, help="Level-array voxels per L0 voxel for --ct-zarr (default: 4.0).")
+    p_solve.add_argument("--ct-downsample", type=int, default=1, help="Box-average factor applied to the CT slab before structure tensors (default: 1).")
+    p_solve.add_argument("--lam-sina", type=float, default=0.25, help="SINA (scale-invariant sheet-normal alignment) weight for v4.0 refinement (default: 0.25).")
+    p_solve.add_argument("--beta-rank1", type=float, default=5.0, help="Aniso-CG tangential prior weight for rank-1 radial-only ray bundles (default: 5.0).")
+    p_solve.add_argument("--st-cache", default=None, help="Optional .npz cache path for CT structure tensors.")
+    p_solve.add_argument("--device", default="auto", help="Torch device for v4.0 CT guidance ('auto', 'cpu', 'cuda', 'cuda:N').")
 
     p_zarr = sub.add_parser("export-zarr", help="Export a WindingField NPZ as a VC3D-streamable OME-Zarr v2 pyramid (levels 0..5).")
     p_zarr.add_argument("--field", required=True, help="Path to winding_field.npz.")
@@ -127,7 +135,24 @@ def main(argv: list[str] | None = None) -> int:
 
     store = load_winding_store(args.winding_dir, verify=not args.no_verify, max_shards=args.max_shards)
     umb = load_umbilicus(args.umbilicus)
-    res = solve_winding_field(store, umb, cfg)
+    if args.ct_zarr:
+        v4_cfg = AnisoV4Config(
+            lam_sina=args.lam_sina,
+            beta_rank1=args.beta_rank1,
+            device=args.device,
+            st_cache_path=args.st_cache,
+        )
+        res = solve_winding_field_v4(
+            store,
+            umb,
+            ct_zarr_path=args.ct_zarr,
+            ct_scale_from_l0=args.ct_scale,
+            downsample_factor=args.ct_downsample,
+            cfg=cfg,
+            v4_cfg=v4_cfg,
+        )
+    else:
+        res = solve_winding_field(store, umb, cfg)
 
     res.field.save(out / "winding_field.npz")
     save_winding_store(out / "purified_winding_inference", res.purified_store, num_shards=max(1, len(store.shard_names)))
