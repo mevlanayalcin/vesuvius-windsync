@@ -2,6 +2,13 @@
   "total_files": 7810,
   "total_bytes": 10832036732,
   "tree_sha256": "5a3cb885d9a42c300f1bcc74b72c95de6b7286e6dcb34f5f1d7b49a69c3e58b4",
+  "excluded_self_manifest": "SHA256SUMS.txt",
+  "sha256sums_file_bytes": 893867,
+  "sha256sums_file_lines": 7810,
+  "sha256sums_file_sha256": "8f1ee45180e942de6a48beca9f56616a3be8bd73c64ed566fad61c4e20567dbe",
+  "upload_total_files_including_manifest": 7811,
+  "hf_repo_id": "mevlanayalcin/vesuvius-windsync-scrolls",
+  "hf_path_in_repo": "v4",
   "scrolls": {
     "PHerc0139": {
       "files": 552,

@@ -16,8 +16,10 @@ This module is a strictly additive layer on top of the v3.0 three-stage pipeline
 * :func:`solve_fullrank_aniso_cg` -- matrix-free Jacobi-PCG SPD solve of the full-rank
   per-ray length-weighted energy plus a coherence-weighted tangential prior.
 * :func:`refine_stage2_sina` -- exact multi-resolution trilinear Huber refinement augmented
-  with the Scale-Invariant Sheet-Normal Alignment loss, which is provably invariant to radial
-  gradient scale and therefore cannot collapse the field.
+  with the regularized Scale-Invariant Sheet-Normal Alignment loss (``SINA_EPS = 1e-8``,
+  detached activity weight ``SINA_ACTIVE_EPS = 4e-4``), whose exact radial derivative is
+  non-positive (``O(SINA_EPS / ||g||^2)``, zero in the ``SINA_EPS -> 0`` limit) and therefore
+  never exerts inward radial shrinkage.
 * :func:`solve_winding_field_v4` -- end-to-end v4.0 pipeline returning a full
   :class:`~vesuvius_windsync.field.FieldSolveResult`.
 
@@ -1211,14 +1213,18 @@ def _sina_penalty(
     spacing: tuple[float, float, float],
     gth_cell: torch.Tensor,
 ) -> torch.Tensor:
-    """Scale-invariant sheet-normal alignment penalty for the *total* winding field.
+    """Regularized scale-invariant sheet-normal alignment penalty for the *total* winding field.
 
-    ``sin2 = 1 - (n . g_tot)^2 / (||g_tot||^2 + 1e-8)`` with
+    ``sin2 = 1 - (n . g_tot)^2 / (||g_tot||^2 + SINA_EPS)`` with ``SINA_EPS = 1e-8`` and
     ``g_tot = grad(w_tilde) + gth_cell`` the gradient of the total winding
-    ``W = w_tilde + s_theta * theta / (2 pi)``.  Because the penalty depends only on the gradient
-    *direction*, its gradient has zero radial component (``g . dL/dg = 0``), so it can never
-    shrink the field.  ``coherence * activity`` weights suppress empty air cells and dead
-    (zero-gradient) regions.
+    ``W = w_tilde + s_theta * theta / (2 pi)``, weighted by
+    ``coh_t * stop_grad(||g_tot||^2 / (||g_tot||^2 + SINA_ACTIVE_EPS))`` (``SINA_ACTIVE_EPS = 4e-4``).
+    In the ``SINA_EPS -> 0`` limit (``||g_tot|| > 0``), ``sin2`` is degree-0 homogeneous so
+    ``g_tot . d(sin2)/dg_tot == 0``.  For finite ``SINA_EPS > 0``, holding the detached activity
+    weight fixed, the exact radial autograd derivative is
+    ``g_tot . dL/dg_tot = -2 * sum(coh * active * SINA_EPS * (n . g_tot)^2 / (||g_tot||^2 + SINA_EPS)^2) / sum(coh) <= 0``,
+    which is ``O(SINA_EPS / ||g_tot||^2)`` and strictly non-positive (weakly anti-shrinking,
+    never inward-collapsing).
     """
 
     g = [_central_gradient(w, axis, spacing[axis]) + gth_cell[axis] for axis in range(3)]

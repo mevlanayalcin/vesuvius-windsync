@@ -504,3 +504,40 @@ def test_cli_solve_with_ct_zarr_smoke(tmp_path: Path) -> None:
         compute_structure_tensor_cell_centers(tmp_path / "missing.zarr", np.zeros(3), np.ones(3) * 8.0, (2, 2, 2))
     with pytest.raises(ValueError):
         AnisoV4Config(refine_steps=(240, 140))
+
+
+def test_sina_finite_eps_radial_derivative_nonpositive_and_bounded() -> None:
+    """Verify exact finite-SINA_EPS radial autograd derivative <= 0 and closed-form match."""
+    from vesuvius_windsync.aniso_v4 import SINA_ACTIVE_EPS, SINA_EPS, _central_gradient, _sina_penalty
+
+    rng = np.random.default_rng(42)
+    shape = (7, 7, 7)
+    w = torch.tensor(rng.normal(scale=0.5, size=shape), dtype=torch.float64, requires_grad=True)
+    n_raw = rng.normal(size=(3,) + shape)
+    n_raw /= np.linalg.norm(n_raw, axis=0, keepdims=True)
+    n_t = torch.tensor(n_raw, dtype=torch.float64)
+    coh_t = torch.tensor(rng.uniform(0.2, 1.0, size=shape), dtype=torch.float64)
+    gth_cell = torch.zeros((3,) + shape, dtype=torch.float64)
+    spacing = (2.0, 2.0, 2.0)
+
+    # Differentiate w.r.t. w, then check directional radial scaling d/d(alpha) L(alpha * w)|_{alpha=1}
+    loss = _sina_penalty(w, n_t, coh_t, spacing, gth_cell)
+    (grad_w,) = torch.autograd.grad(loss, w)
+    radial_autograd = float(torch.sum(w.detach() * grad_w))
+
+    # Closed-form radial derivative holding detached active weight fixed:
+    # g . dL/dg = -2 * sum(coh * active * SINA_EPS * (n.g)^2 / (||g||^2 + SINA_EPS)^2) / sum(coh)
+    with torch.no_grad():
+        g = [_central_gradient(w, axis, spacing[axis]) for axis in range(3)]
+        g_sq = g[0] * g[0] + g[1] * g[1] + g[2] * g[2]
+        n_dot_g = n_t[0] * g[0] + n_t[1] * g[1] + n_t[2] * g[2]
+        active = g_sq / (g_sq + SINA_ACTIVE_EPS)
+        radial_analytic = float(
+            (-2.0 * coh_t * active * SINA_EPS * (n_dot_g * n_dot_g) / (g_sq + SINA_EPS).pow(2)).sum()
+            / coh_t.sum().clamp_min(1.0)
+        )
+
+    assert SINA_EPS == pytest.approx(1e-8)
+    assert radial_autograd <= 0.0
+    assert radial_autograd == pytest.approx(radial_analytic, rel=1e-5, abs=1e-12)
+    assert abs(radial_autograd) < 1e-5
