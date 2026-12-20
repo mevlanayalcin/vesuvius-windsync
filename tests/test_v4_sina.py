@@ -541,3 +541,62 @@ def test_sina_finite_eps_radial_derivative_nonpositive_and_bounded() -> None:
     assert radial_autograd <= 0.0
     assert radial_autograd == pytest.approx(radial_analytic, rel=1e-5, abs=1e-12)
     assert abs(radial_autograd) < 1e-5
+
+
+def test_refine_stage2_sina_handles_partial_remainder_and_empty_pairs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression test: Stage-2 batching visits partial remainder pairs and handles n_tot == 0."""
+    from vesuvius_windsync import aniso_v4
+
+    store = _elliptical_radial_store(s_theta=-1.0, n_z=3, n_ang=16)
+    nrm, coh, origin, span = _st_grid(_sheet_normals, _sheet_coherence, spacing=20.0)
+    w_init = np.zeros((5, 5, 5), dtype=np.float32)
+    stage1 = aniso_v4.WindingField(
+        w_tilde=w_init,
+        origin_zyx=origin.copy(),
+        span_zyx=span.copy(),
+        s_theta=-1.0,
+        curl_defect=np.full(coh.shape, np.nan, dtype=np.float32),
+        residual_defect=np.full(coh.shape, np.nan, dtype=np.float32),
+        coarse_origin_zyx=origin.copy(),
+        coarse_spacing=20.0,
+        metadata={"stage": "stage1_test"},
+    )
+    cfg = FieldConfig(refine_batch_size=10, num_threads=2)
+    v4_cfg = AnisoV4Config(
+        refine_spacings=(20.0,),
+        refine_steps=(4,),
+        refine_lrs=(0.05,),
+        refine_tp_weights=(0.002,),
+        refine_batch_size=10,
+        device="cpu",
+    )
+
+    # Case 1: 23 pairs with batch size 10 -> steps must visit sizes 10, 10, 3, 10 (covering remainder 3)
+    rng = np.random.default_rng(7)
+    n_pairs = 23
+    p1 = origin[None, :] + rng.uniform(0.1, 0.9, size=(n_pairs, 3)) * span[None, :]
+    p2 = origin[None, :] + rng.uniform(0.1, 0.9, size=(n_pairs, 3)) * span[None, :]
+    dw = np.ones(n_pairs, dtype=np.float64)
+    dth = np.zeros(n_pairs, dtype=np.float64)
+    seen_batch_sizes: list[int] = []
+    orig_grid_sample = aniso_v4.F.grid_sample
+
+    def _spy_grid_sample(inp, grid, *args, **kwargs):
+        seen_batch_sizes.append(int(grid.shape[3]))
+        return orig_grid_sample(inp, grid, *args, **kwargs)
+
+    monkeypatch.setattr(aniso_v4, "_sample_refine_pairs", lambda *a, **k: (p1, p2, dw, dth))
+    monkeypatch.setattr(aniso_v4.F, "grid_sample", _spy_grid_sample)
+    refined, stats = aniso_v4.refine_stage2_sina(stage1, store, _umb_flat, nrm, coh, origin, span, cfg=cfg, v4_cfg=v4_cfg)
+    assert stats["num_train_pairs"] == 23
+    assert np.all(np.isfinite(refined.w_tilde))
+    # 2 grid_sample calls per step: sizes [10,10, 10,10, 3,3, 10,10]
+    assert 3 in seen_batch_sizes
+
+    # Case 2: 0 pairs -> completes cleanly without crashing on .view
+    empty_pts = np.empty((0, 3), dtype=np.float64)
+    empty_1d = np.empty((0,), dtype=np.float64)
+    monkeypatch.setattr(aniso_v4, "_sample_refine_pairs", lambda *a, **k: (empty_pts, empty_pts, empty_1d, empty_1d))
+    refined0, stats0 = aniso_v4.refine_stage2_sina(stage1, store, _umb_flat, nrm, coh, origin, span, cfg=cfg, v4_cfg=v4_cfg)
+    assert stats0["num_train_pairs"] == 0
+    assert np.all(np.isfinite(refined0.w_tilde))

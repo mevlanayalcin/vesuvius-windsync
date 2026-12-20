@@ -1218,11 +1218,13 @@ def _sina_penalty(
     ``sin2 = 1 - (n . g_tot)^2 / (||g_tot||^2 + SINA_EPS)`` with ``SINA_EPS = 1e-8`` and
     ``g_tot = grad(w_tilde) + gth_cell`` the gradient of the total winding
     ``W = w_tilde + s_theta * theta / (2 pi)``, weighted by
-    ``coh_t * stop_grad(||g_tot||^2 / (||g_tot||^2 + SINA_ACTIVE_EPS))`` (``SINA_ACTIVE_EPS = 4e-4``).
-    In the ``SINA_EPS -> 0`` limit (``||g_tot|| > 0``), ``sin2`` is degree-0 homogeneous so
-    ``g_tot . d(sin2)/dg_tot == 0``.  For finite ``SINA_EPS > 0``, holding the detached activity
-    weight fixed, the exact radial autograd derivative is
-    ``g_tot . dL/dg_tot = -2 * sum(coh * active * SINA_EPS * (n . g_tot)^2 / (||g_tot||^2 + SINA_EPS)^2) / sum(coh) <= 0``,
+    ``coh_t * stop_grad(||g_tot||^2 / (||g_tot||^2 + SINA_ACTIVE_EPS))`` (``SINA_ACTIVE_EPS = 4e-4``)
+    and normalized by ``coh_t.sum().clamp_min(1.0)``.  The angular factor ``sin2`` is degree-0
+    homogeneous in ``g_tot`` in the ``SINA_EPS -> 0`` limit (``||g_tot|| > 0``); the full
+    forward loss includes the detached activity weight ``active`` and clamped denominator.
+    Holding the detached ``active`` weight fixed (matching PyTorch autograd), the exact radial
+    derivative for finite ``SINA_EPS > 0`` is
+    ``g_tot . dL/dg_tot = -2 * sum(coh * active * SINA_EPS * (n . g_tot)^2 / (||g_tot||^2 + SINA_EPS)^2) / max(sum(coh), 1) <= 0``,
     which is ``O(SINA_EPS / ||g_tot||^2)`` and strictly non-positive (weakly anti-shrinking,
     never inward-collapsing).
     """
@@ -1326,21 +1328,26 @@ def refine_stage2_sina(
         med_res = 0.0
         sina_val = 0.0
         for step in range(int(n_steps)):
-            end = cursor + bs
-            if end > n_tot:
-                cursor = 0
-                end = bs
-            gb1 = g1_all[cursor:end].view(1, 1, 1, bs, 3)
-            gb2 = g2_all[cursor:end].view(1, 1, 1, bs, 3)
-            tb = target_all[cursor:end]
-            wb = w_all[cursor:end]
-            cursor = end
-
             opt.zero_grad()
-            v1 = F.grid_sample(w_tensor, gb1, mode="bilinear", padding_mode="border", align_corners=True).view(-1)
-            v2 = F.grid_sample(w_tensor, gb2, mode="bilinear", padding_mode="border", align_corners=True).view(-1)
-            res = (v2 - v1) - tb
-            loss = (wb * F.huber_loss(res, torch.zeros_like(tb), reduction="none", delta=float(cfg.huber_delta))).mean()
+            if n_tot > 0:
+                if cursor >= n_tot:
+                    cursor = 0
+                end = min(cursor + bs, n_tot)
+                cur_bs = end - cursor
+                gb1 = g1_all[cursor:end].view(1, 1, 1, cur_bs, 3)
+                gb2 = g2_all[cursor:end].view(1, 1, 1, cur_bs, 3)
+                tb = target_all[cursor:end]
+                wb = w_all[cursor:end]
+                cursor = 0 if end >= n_tot else end
+
+                v1 = F.grid_sample(w_tensor, gb1, mode="bilinear", padding_mode="border", align_corners=True).view(-1)
+                v2 = F.grid_sample(w_tensor, gb2, mode="bilinear", padding_mode="border", align_corners=True).view(-1)
+                res = (v2 - v1) - tb
+                loss = (wb * F.huber_loss(res, torch.zeros_like(tb), reduction="none", delta=float(cfg.huber_delta))).mean()
+                med_res = float(res.detach().abs().median().item())
+            else:
+                loss = w_tensor.sum() * 0.0
+                med_res = 0.0
             if float(v4_cfg.lam_sina) > 0.0:
                 sina = _sina_penalty(w_tensor[0, 0], n_t, coh_t, stage_spacing, gth_cell)
                 loss = loss + float(v4_cfg.lam_sina) * sina
@@ -1350,7 +1357,6 @@ def refine_stage2_sina(
             loss.backward()
             opt.step()
             sched.step()
-            med_res = float(res.detach().abs().median().item())
 
         stage_logs.append(
             {
