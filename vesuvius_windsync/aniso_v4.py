@@ -1035,12 +1035,14 @@ def solve_fullrank_aniso_cg(
         raise ValueError(f"umbilicus_fn returned {uyx.shape[0]} rows for {node_shape[0]} z samples")
     yc = origin[1] + (np.arange(cy, dtype=np.float64) + 0.5) * dy
     xc = origin[2] + (np.arange(cx, dtype=np.float64) + 0.5) * dx
-    # Cell-centre umbilicus (mean of the two bounding node rows) -> theta gradient at centres.
+    # Cell-centre umbilicus (mean of the two bounding node rows) and axial derivative du/dz -> full 3D theta gradient.
     u_c = 0.5 * (uyx[:-1] + uyx[1:])
+    du_dz = (uyx[1:] - uyx[:-1]) / float(dz)
     dyc = yc[None, :, None] - u_c[:, 0:1, None]
     dxc = xc[None, None, :] - u_c[:, 1:2, None]
     r2 = np.maximum(dxc * dxc + dyc * dyc, 200.0)
     gth = np.zeros((3, cz, cy, cx), dtype=np.float64)
+    gth[0] = float(s_theta) * (-dxc * du_dz[:, 0:1, None] + dyc * du_dz[:, 1:2, None]) / (2.0 * np.pi * r2)
     gth[1] = float(s_theta) * dxc / (2.0 * np.pi * r2)
     gth[2] = -float(s_theta) * dyc / (2.0 * np.pi * r2)
 
@@ -1121,14 +1123,25 @@ def solve_fullrank_aniso_cg(
     w_tilde_np = w_tilde.detach().to("cpu").numpy()
     occ3 = occ_nat.reshape(grid)
     if cz > 1 and cy > 1 and cx > 1:
+        g_tilde_phys = torch.stack(_cell_center_gradient(w_tilde, spacing), dim=-1).detach().cpu().numpy()
         plaq = (
             occ3[:-1, :-1, :-1]
             & occ3[1:, :-1, :-1]
             & occ3[:-1, 1:, :-1]
             & occ3[:-1, :-1, 1:]
         )
-        g_norm = np.linalg.norm(g_phys[:-1, :-1, :-1], axis=-1).astype(np.float32)
-        curl_mag[:-1, :-1, :-1] = np.where(plaq, g_norm * float(h_mean), np.nan)
+        # Discrete plaquette curl |nabla x g_tilde| * h_mean^2 (wraps per coarse plaquette)
+        dgz_dy = (g_tilde_phys[:-1, 1:, :-1, 0] - g_tilde_phys[:-1, :-1, :-1, 0]) / float(dy)
+        dgy_dz = (g_tilde_phys[1:, :-1, :-1, 1] - g_tilde_phys[:-1, :-1, :-1, 1]) / float(dz)
+        dgx_dz = (g_tilde_phys[1:, :-1, :-1, 2] - g_tilde_phys[:-1, :-1, :-1, 2]) / float(dz)
+        dgz_dx = (g_tilde_phys[:-1, :-1, 1:, 0] - g_tilde_phys[:-1, :-1, :-1, 0]) / float(dx)
+        dgy_dx = (g_tilde_phys[:-1, :-1, 1:, 1] - g_tilde_phys[:-1, :-1, :-1, 1]) / float(dx)
+        dgx_dy = (g_tilde_phys[:-1, 1:, :-1, 2] - g_tilde_phys[:-1, :-1, :-1, 2]) / float(dy)
+        cx_c = dgz_dy - dgy_dz
+        cy_c = dgx_dz - dgz_dx
+        cz_c = dgy_dx - dgx_dy
+        curl_val = np.sqrt(cx_c * cx_c + cy_c * cy_c + cz_c * cz_c) * (float(h_mean) ** 2)
+        curl_mag[:-1, :-1, :-1] = np.where(plaq, curl_val.astype(np.float32), np.nan)
 
     field = WindingField(
         w_tilde=w_tilde_np.astype(np.float32),
@@ -1177,17 +1190,19 @@ def _cell_center_theta_gradient(
     umbilicus_fn: Callable[[np.ndarray | float], np.ndarray],
     s_theta: float,
 ) -> np.ndarray:
-    """Analytic theta gradient ``s_theta * [0, dx, -dy] / (2 pi r^2)`` on a node grid.
+    """Analytic 3D theta gradient ``grad(s_theta * theta / (2 pi))`` on a node grid.
 
-    ``shape`` describes the node grid that spans ``origin_zyx + [0, span_zyx]``; the returned array
-    has shape ``(3,) + shape`` in ``(z, y, x)`` order and is the gradient of the harmonic part
-    ``s_theta * theta / (2 pi)`` of the total winding field ``W = w_tilde + s_theta * theta/(2 pi)``.
+    Includes the axial umbilicus-drift term ``d(theta/(2 pi))/dz = (-dx*u_y'(z) + dy*u_x'(z))/(2 pi r^2)``
+    in addition to the in-plane terms ``[dx, -dy] / (2 pi r^2)``.  ``shape`` describes the node
+    grid spanning ``origin_zyx + [0, span_zyx]``; the returned array has shape ``(3,) + shape``
+    in ``(z, y, x)`` order.
     """
 
     origin = np.asarray(origin_zyx, dtype=np.float64).reshape(3)
     span = np.asarray(span_zyx, dtype=np.float64).reshape(3)
     nz, ny, nx = (int(v) for v in shape)
-    z_nodes = origin[0] + np.arange(nz) * (span[0] / float(max(nz - 1, 1)))
+    dz_node = span[0] / float(max(nz - 1, 1))
+    z_nodes = origin[0] + np.arange(nz) * dz_node
     y_nodes = origin[1] + np.arange(ny) * (span[1] / float(max(ny - 1, 1)))
     x_nodes = origin[2] + np.arange(nx) * (span[2] / float(max(nx - 1, 1)))
     uyx = np.asarray(umbilicus_fn(z_nodes), dtype=np.float64)
@@ -1197,10 +1212,12 @@ def _cell_center_theta_gradient(
         uyx = np.repeat(uyx, nz, axis=0)
     if uyx.shape[0] != nz:
         raise ValueError(f"umbilicus_fn returned {uyx.shape[0]} rows for {nz} z samples")
+    du_dz = np.gradient(uyx, dz_node, axis=0) if nz > 1 else np.zeros_like(uyx)
     dy = y_nodes[None, :, None] - uyx[:, 0:1, None]
     dx = x_nodes[None, None, :] - uyx[:, 1:2, None]
     r2 = np.maximum(dx * dx + dy * dy, 200.0)
     gth = np.zeros((3, nz, ny, nx), dtype=np.float64)
+    gth[0] = float(s_theta) * (-dx * du_dz[:, 0:1, None] + dy * du_dz[:, 1:2, None]) / (2.0 * np.pi * r2)
     gth[1] = float(s_theta) * dx / (2.0 * np.pi * r2)
     gth[2] = -float(s_theta) * dy / (2.0 * np.pi * r2)
     return gth

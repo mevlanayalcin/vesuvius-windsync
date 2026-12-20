@@ -600,3 +600,47 @@ def test_refine_stage2_sina_handles_partial_remainder_and_empty_pairs(monkeypatc
     refined0, stats0 = aniso_v4.refine_stage2_sina(stage1, store, _umb_flat, nrm, coh, origin, span, cfg=cfg, v4_cfg=v4_cfg)
     assert stats0["num_train_pairs"] == 0
     assert np.all(np.isfinite(refined0.w_tilde))
+
+
+def test_theta_gradient_includes_axial_umbilicus_derivative_and_curl_is_zero_for_linear_field() -> None:
+    """Verify 3D theta gradient matches finite differences for a tilted umbilicus, and curl_defect ~ 0 on smooth linear potential."""
+    from vesuvius_windsync.aniso_v4 import _cell_center_theta_gradient, solve_fullrank_aniso_cg
+
+    def tilted_umb(z):
+        z_arr = np.asarray(z, dtype=np.float64)
+        return np.stack([100.0 + 0.15 * z_arr, 110.0 - 0.10 * z_arr], axis=-1)
+
+    origin = np.array([20.0, 40.0, 40.0])
+    span = np.array([40.0, 120.0, 120.0])
+    shape = (9, 9, 9)
+    s_th = -1.0
+    gth = _cell_center_theta_gradient(origin, span, shape, tilted_umb, s_th)
+
+    # Check interior point (iz=4, iy=7, ix=6) far from umbilicus against central finite difference in z, y, x
+    iz, iy, ix = 4, 7, 6
+    z0 = origin[0] + iz * (span[0] / (shape[0] - 1))
+    y0 = origin[1] + iy * (span[1] / (shape[1] - 1))
+    x0 = origin[2] + ix * (span[2] / (shape[2] - 1))
+    eps = 1e-4
+
+    def f_th(z, y, x):
+        u = tilted_umb(z)
+        return s_th * np.arctan2(y - u[0], x - u[1]) / (2.0 * np.pi)
+
+    fd_z = (f_th(z0 + eps, y0, x0) - f_th(z0 - eps, y0, x0)) / (2.0 * eps)
+    fd_y = (f_th(z0, y0 + eps, x0) - f_th(z0, y0 - eps, x0)) / (2.0 * eps)
+    fd_x = (f_th(z0, y0, x0 + eps) - f_th(z0, y0, x0 - eps)) / (2.0 * eps)
+    assert abs(gth[0, iz, iy, ix]) > 1e-5
+    assert gth[0, iz, iy, ix] == pytest.approx(fd_z, rel=1e-4)
+    assert gth[1, iz, iy, ix] == pytest.approx(fd_y, rel=1e-4)
+    assert gth[2, iz, iy, ix] == pytest.approx(fd_x, rel=1e-4)
+
+    # Verify solve_fullrank_aniso_cg curl_defect measures discrete curl (much smaller than |grad|*h)
+    store = _elliptical_radial_store(s_theta=-1.0, n_z=5, n_ang=32)
+    nrm, coh, o2, sp2 = _st_grid(_sheet_normals, _sheet_coherence, spacing=20.0)
+    geom = _extract_ray_intervals(store, _umb_flat)
+    field, _ = solve_fullrank_aniso_cg(geom, _umb_flat, nrm, coh, o2, sp2, coh.shape, beta_sheet=2.0, s_theta=-1.0, device="cpu")
+    finite_curl = field.curl_defect[np.isfinite(field.curl_defect)]
+    assert finite_curl.size > 0
+    # Conservative gradient of a scalar potential w_tilde has near-zero discrete curl (vs ~1.0+ if gradient norm were stored)
+    assert float(np.median(finite_curl)) < 0.25
