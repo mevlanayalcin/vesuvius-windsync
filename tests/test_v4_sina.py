@@ -602,9 +602,9 @@ def test_refine_stage2_sina_handles_partial_remainder_and_empty_pairs(monkeypatc
     assert np.all(np.isfinite(refined0.w_tilde))
 
 
-def test_theta_gradient_includes_axial_umbilicus_derivative_and_curl_is_zero_for_linear_field() -> None:
-    """Verify 3D theta gradient matches finite differences for a tilted umbilicus, and curl_defect ~ 0 on smooth linear potential."""
-    from vesuvius_windsync.aniso_v4 import _cell_center_theta_gradient, solve_fullrank_aniso_cg
+def test_theta_gradient_axial_derivative_and_aniso_cg_curl_defect() -> None:
+    """Verify 3D theta gradient axial derivative, discrete curl exactness, and solver-level curl_defect."""
+    from vesuvius_windsync.aniso_v4 import _cell_center_theta_gradient, _discrete_plaquette_curl, solve_fullrank_aniso_cg
 
     def tilted_umb(z):
         z_arr = np.asarray(z, dtype=np.float64)
@@ -635,14 +635,9 @@ def test_theta_gradient_includes_axial_umbilicus_derivative_and_curl_is_zero_for
     assert gth[1, iz, iy, ix] == pytest.approx(fd_y, rel=1e-4)
     assert gth[2, iz, iy, ix] == pytest.approx(fd_x, rel=1e-4)
 
-    # Verify discrete plaquette curl vanishes identically on a nonlinear conservative scalar potential
-    # and is strictly positive on a rotational vector field.
-    from vesuvius_windsync.aniso_v4 import _discrete_plaquette_curl
-
+    # 1. Helper exactness: discrete plaquette curl vanishes on nonlinear conservative potential & hits exact 2*h^2 on solid rotation
     dz, dy, dx = 1.5, 2.0, 2.5
-    zz, yy, xx = np.meshgrid(
-        np.arange(8) * dz, np.arange(8) * dy, np.arange(8) * dx, indexing="ij"
-    )
+    zz, yy, xx = np.meshgrid(np.arange(8) * dz, np.arange(8) * dy, np.arange(8) * dx, indexing="ij")
     phi = np.sin(0.4 * yy) * np.cos(0.3 * xx) + 0.05 * zz * zz + 0.1 * zz * yy
     g_cons = np.stack(
         [
@@ -652,20 +647,54 @@ def test_theta_gradient_includes_axial_umbilicus_derivative_and_curl_is_zero_for
         ],
         axis=-1,
     )
-    curl_cons = _discrete_plaquette_curl(g_cons, (dz, dy, dx))
-    assert float(np.max(curl_cons)) < 1e-12
-
-    # Solid-body rotation g = (0, -x, y) has exact curl (2, 0, 0) -> magnitude 2 * h_mean^2
+    assert float(np.max(_discrete_plaquette_curl(g_cons, (dz, dy, dx)))) < 1e-12
     g_rot = np.stack([np.zeros_like(xx), -xx, yy], axis=-1)
-    curl_rot = _discrete_plaquette_curl(g_rot, (dz, dy, dx))
     h_mean = (dz + dy + dx) / 3.0
-    assert np.allclose(curl_rot, 2.0 * h_mean * h_mean, rtol=1e-12)
+    assert np.allclose(_discrete_plaquette_curl(g_rot, (dz, dy, dx)), 2.0 * h_mean * h_mean, rtol=1e-12)
 
-    # Verify solve_fullrank_aniso_cg produces finite non-negative curl_defect on occupied plaquettes
-    store = _elliptical_radial_store(s_theta=-1.0, n_z=5, n_ang=32)
-    nrm, coh, o2, sp2 = _st_grid(_sheet_normals, _sheet_coherence, spacing=20.0)
-    geom = _extract_ray_intervals(store, _umb_flat)
-    field, _ = solve_fullrank_aniso_cg(geom, _umb_flat, nrm, coh, o2, sp2, coh.shape, beta_sheet=2.0, s_theta=-1.0, device="cpu")
-    finite_curl = field.curl_defect[np.isfinite(field.curl_defect)]
-    assert finite_curl.size > 0
-    assert float(np.min(finite_curl)) >= 0.0
+    # 2. Solver-level curl_defect: conservative constant-gradient ray field gives ~0; injected rotational defect gives large positive curl
+    o_box = np.array([0.0, 0.0, 0.0])
+    sp_box = np.array([40.0, 40.0, 40.0])
+    grid_box = (4, 4, 4)
+    nrm_box = np.zeros(grid_box + (3,), dtype=np.float32)
+    nrm_box[..., 2] = 1.0
+    coh_box = np.ones(grid_box, dtype=np.float32)
+    zc, yc, xc = np.meshgrid(np.arange(4) * 10.0 + 5.0, np.arange(4) * 10.0 + 5.0, np.arange(4) * 10.0 + 5.0, indexing="ij")
+    mids = np.stack([zc.ravel(), yc.ravel(), xc.ravel()], axis=-1)
+    n_pts = len(mids)
+    # Conservative constant x-gradient (s_theta = 0): curl must vanish identically (< 1e-6)
+    geom_cons = {
+        "pos": mids,
+        "mid": mids,
+        "d_iv": np.full(n_pts, 5.0, dtype=np.float64),
+        "iv_r": np.arange(n_pts, dtype=np.int64),
+        "sign_r": np.ones(n_pts, dtype=np.float64),
+        "runit": np.tile(np.array([[0.0, 0.0, 1.0]]), (n_pts, 1)),
+        "trend": np.ones(n_pts, dtype=np.float64),
+    }
+    f_cons, _ = solve_fullrank_aniso_cg(geom_cons, _umb_flat, nrm_box, coh_box, o_box, sp_box, grid_box, beta_sheet=1.0, s_theta=0.0, device="cpu")
+    c_cons = f_cons.curl_defect[np.isfinite(f_cons.curl_defect)]
+    assert c_cons.size == 27  # (4-1)^3 interior plaquettes
+    assert float(np.max(c_cons)) < 1e-6
+
+    # Rotational vector field: g_y = -(x - 20)/200, g_x = +(y - 20)/200 (curl_z = 2/200 = 0.01 -> curl*h^2 = 1.0 wrap/plaquette)
+    vy = -(mids[:, 2] - 20.0)
+    vx = mids[:, 1] - 20.0
+    mag = np.hypot(vy, vx)
+    mag_safe = np.maximum(mag, 1.0)
+    u_rot = np.stack([np.zeros(n_pts), vy / mag_safe, vx / mag_safe], axis=-1)
+    d_rot = np.where(mag > 1.0, 200.0 / mag, 1e6)
+    geom_rot = {
+        "pos": mids,
+        "mid": mids,
+        "d_iv": d_rot,
+        "iv_r": np.arange(n_pts, dtype=np.int64),
+        "sign_r": np.ones(n_pts, dtype=np.float64),
+        "runit": u_rot,
+        "trend": np.ones(n_pts, dtype=np.float64),
+    }
+    f_rot, _ = solve_fullrank_aniso_cg(geom_rot, _umb_flat, nrm_box, coh_box, o_box, sp_box, grid_box, beta_sheet=0.0, s_theta=0.0, device="cpu")
+    c_rot = f_rot.curl_defect[np.isfinite(f_rot.curl_defect)]
+    assert c_rot.size == 27
+    # Exact analytical curl*h^2 = (2/200) * 10^2 = 1.0 on all interior plaquettes (none hit the origin since cell centers are at 5,15,25,35)
+    assert np.allclose(c_rot, 1.0, atol=1e-4)
