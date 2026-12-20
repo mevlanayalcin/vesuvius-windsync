@@ -1129,24 +1129,16 @@ def solve_fullrank_aniso_cg(
     w_tilde_np = w_tilde.detach().to("cpu").numpy()
     occ3 = occ_nat.reshape(grid)
     if cz > 1 and cy > 1 and cx > 1:
-        g_tilde_phys = torch.stack(_cell_center_gradient(w_tilde, spacing), dim=-1).detach().cpu().numpy()
+        # Match Stage-1 Poisson curl_defect: discrete plaquette curl of the unprojected
+        # branch-cut-subtracted ray gradient field g_sub = b_ray - gth on occupied plaquettes.
+        g_sub = np.moveaxis(b_ray.reshape(3, cz, cy, cx) - gth, 0, -1)
         plaq = (
             occ3[:-1, :-1, :-1]
             & occ3[1:, :-1, :-1]
             & occ3[:-1, 1:, :-1]
             & occ3[:-1, :-1, 1:]
         )
-        # Discrete plaquette curl |nabla x g_tilde| * h_mean^2 (wraps per coarse plaquette)
-        dgz_dy = (g_tilde_phys[:-1, 1:, :-1, 0] - g_tilde_phys[:-1, :-1, :-1, 0]) / float(dy)
-        dgy_dz = (g_tilde_phys[1:, :-1, :-1, 1] - g_tilde_phys[:-1, :-1, :-1, 1]) / float(dz)
-        dgx_dz = (g_tilde_phys[1:, :-1, :-1, 2] - g_tilde_phys[:-1, :-1, :-1, 2]) / float(dz)
-        dgz_dx = (g_tilde_phys[:-1, :-1, 1:, 0] - g_tilde_phys[:-1, :-1, :-1, 0]) / float(dx)
-        dgy_dx = (g_tilde_phys[:-1, :-1, 1:, 1] - g_tilde_phys[:-1, :-1, :-1, 1]) / float(dx)
-        dgx_dy = (g_tilde_phys[:-1, 1:, :-1, 2] - g_tilde_phys[:-1, :-1, :-1, 2]) / float(dy)
-        cx_c = dgz_dy - dgy_dz
-        cy_c = dgx_dz - dgz_dx
-        cz_c = dgy_dx - dgx_dy
-        curl_val = np.sqrt(cx_c * cx_c + cy_c * cy_c + cz_c * cz_c) * (float(h_mean) ** 2)
+        curl_val = _discrete_plaquette_curl(g_sub, spacing)
         curl_mag[:-1, :-1, :-1] = np.where(plaq, curl_val.astype(np.float32), np.nan)
 
     field = WindingField(
@@ -1187,6 +1179,28 @@ def solve_fullrank_aniso_cg(
 # ---------------------------------------------------------------------------
 # Stage 2: Huber + Scale-Invariant Sheet-Normal Alignment (SINA)
 # ---------------------------------------------------------------------------
+
+
+def _discrete_plaquette_curl(g_field: np.ndarray, spacing: tuple[float, float, float]) -> np.ndarray:
+    """Discrete plaquette curl ``|nabla x g| * h_mean^2`` on a ``(cz, cy, cx, 3)`` vector field.
+
+    Compatible with forward-difference discrete gradients: for any scalar potential ``phi``
+    (linear or nonlinear) whose discrete edge gradient is
+    ``g_z = (phi[1:,:,:] - phi[:-1,:,:]) / dz``, ``g_y = (phi[:,1:,:] - phi[:,:-1,:]) / dy``,
+    ``g_x = (phi[:,:,1:] - phi[:,:,:-1]) / dx``, the mixed discrete curl cancels identically to 0.
+    """
+    dz, dy, dx = (float(v) for v in spacing)
+    h_mean = (dz + dy + dx) / 3.0
+    dgz_dy = (g_field[:-1, 1:, :-1, 0] - g_field[:-1, :-1, :-1, 0]) / dy
+    dgy_dz = (g_field[1:, :-1, :-1, 1] - g_field[:-1, :-1, :-1, 1]) / dz
+    dgx_dz = (g_field[1:, :-1, :-1, 2] - g_field[:-1, :-1, :-1, 2]) / dz
+    dgz_dx = (g_field[:-1, :-1, 1:, 0] - g_field[:-1, :-1, :-1, 0]) / dx
+    dgy_dx = (g_field[:-1, :-1, 1:, 1] - g_field[:-1, :-1, :-1, 1]) / dx
+    dgx_dy = (g_field[:-1, 1:, :-1, 2] - g_field[:-1, :-1, :-1, 2]) / dy
+    cx_c = dgz_dy - dgy_dz
+    cy_c = dgx_dz - dgz_dx
+    cz_c = dgy_dx - dgx_dy
+    return np.sqrt(cx_c * cx_c + cy_c * cy_c + cz_c * cz_c) * (h_mean * h_mean)
 
 
 def _cell_center_theta_gradient(

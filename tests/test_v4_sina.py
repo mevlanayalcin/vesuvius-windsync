@@ -635,12 +635,37 @@ def test_theta_gradient_includes_axial_umbilicus_derivative_and_curl_is_zero_for
     assert gth[1, iz, iy, ix] == pytest.approx(fd_y, rel=1e-4)
     assert gth[2, iz, iy, ix] == pytest.approx(fd_x, rel=1e-4)
 
-    # Verify solve_fullrank_aniso_cg curl_defect measures discrete curl (much smaller than |grad|*h)
+    # Verify discrete plaquette curl vanishes identically on a nonlinear conservative scalar potential
+    # and is strictly positive on a rotational vector field.
+    from vesuvius_windsync.aniso_v4 import _discrete_plaquette_curl
+
+    dz, dy, dx = 1.5, 2.0, 2.5
+    zz, yy, xx = np.meshgrid(
+        np.arange(8) * dz, np.arange(8) * dy, np.arange(8) * dx, indexing="ij"
+    )
+    phi = np.sin(0.4 * yy) * np.cos(0.3 * xx) + 0.05 * zz * zz + 0.1 * zz * yy
+    g_cons = np.stack(
+        [
+            (phi[1:, :-1, :-1] - phi[:-1, :-1, :-1]) / dz,
+            (phi[:-1, 1:, :-1] - phi[:-1, :-1, :-1]) / dy,
+            (phi[:-1, :-1, 1:] - phi[:-1, :-1, :-1]) / dx,
+        ],
+        axis=-1,
+    )
+    curl_cons = _discrete_plaquette_curl(g_cons, (dz, dy, dx))
+    assert float(np.max(curl_cons)) < 1e-12
+
+    # Solid-body rotation g = (0, -x, y) has exact curl (2, 0, 0) -> magnitude 2 * h_mean^2
+    g_rot = np.stack([np.zeros_like(xx), -xx, yy], axis=-1)
+    curl_rot = _discrete_plaquette_curl(g_rot, (dz, dy, dx))
+    h_mean = (dz + dy + dx) / 3.0
+    assert np.allclose(curl_rot, 2.0 * h_mean * h_mean, rtol=1e-12)
+
+    # Verify solve_fullrank_aniso_cg produces finite non-negative curl_defect on occupied plaquettes
     store = _elliptical_radial_store(s_theta=-1.0, n_z=5, n_ang=32)
     nrm, coh, o2, sp2 = _st_grid(_sheet_normals, _sheet_coherence, spacing=20.0)
     geom = _extract_ray_intervals(store, _umb_flat)
     field, _ = solve_fullrank_aniso_cg(geom, _umb_flat, nrm, coh, o2, sp2, coh.shape, beta_sheet=2.0, s_theta=-1.0, device="cpu")
     finite_curl = field.curl_defect[np.isfinite(field.curl_defect)]
     assert finite_curl.size > 0
-    # Conservative gradient of a scalar potential w_tilde has near-zero discrete curl (vs ~1.0+ if gradient norm were stored)
-    assert float(np.median(finite_curl)) < 0.25
+    assert float(np.min(finite_curl)) >= 0.0
