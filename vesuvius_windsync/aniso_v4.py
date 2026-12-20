@@ -728,6 +728,12 @@ def estimate_hodge_chirality_with_st(
     sys_ray = _solve_coarse_system(pos, mid_v, u_v, d_v, umbilicus_fn, h1, min_vox, fc)
     _, _, c_ray = _estimate_c_harm(sys_ray)
     c_ray = float(c_ray) if np.isfinite(c_ray) else 0.0
+    # Match Stage-1 Poisson auto-chirality on large real scrolls: if min_vox>1 leaves annulus gaps, probe 2*H with min_vox=1.
+    if abs(c_ray) < RAY_ONLY_HODGE_FLOOR and min_vox > 1 and min(sys_ray["shape"][1], sys_ray["shape"][2]) >= 24:
+        probe_ray = _solve_coarse_system(pos, mid_v, u_v, d_v, umbilicus_fn, h1 * 2.0, 1, fc)
+        _, _, c_probe = _estimate_c_harm(probe_ray)
+        if np.isfinite(c_probe) and abs(float(c_probe)) >= RAY_ONLY_HODGE_FLOOR:
+            c_ray = float(c_probe)
 
     n_mid, coh_mid = _resample_st_to_cells(mid_v, nrm, coh, origin_zyx, span_zyx, grid)
     dot = np.sum(u_v * n_mid.astype(np.float64), axis=1)
