@@ -1,0 +1,42 @@
+{
+  "total_files": 7810,
+  "total_bytes": 10832036732,
+  "tree_sha256": "5a3cb885d9a42c300f1bcc74b72c95de6b7286e6dcb34f5f1d7b49a69c3e58b4",
+  "scrolls": {
+    "PHerc0139": {
+      "files": 552,
+      "bytes": 854160048,
+      "subtree_sha256": "f6cc7123d37f18b8f1b7063cda14569f63d04906b1fb8ceb4d845af27c135871"
+    },
+    "PHerc0211": {
+      "files": 749,
+      "bytes": 813323606,
+      "subtree_sha256": "08e51e6d9234e6d546262d46ba47b59bcebd5e3792b80d599388ea44f6354ac9"
+    },
+    "PHerc0332": {
+      "files": 393,
+      "bytes": 420684473,
+      "subtree_sha256": "83e7ae4409dd7e5043fcc8081ba6584b9fa8cc24ffcaa4e9562220e05151a208"
+    },
+    "PHerc0800": {
+      "files": 1225,
+      "bytes": 1786123759,
+      "subtree_sha256": "84f2a8a154d92f0a5bb398326e4333da6729063d93608eb314dd71440900de58"
+    },
+    "PHerc0826": {
+      "files": 663,
+      "bytes": 1004566395,
+      "subtree_sha256": "cfbb71da56bf0ae93523e0c46ec817b9de4a582b7ab32b212100574813d763a1"
+    },
+    "PHercParis4": {
+      "files": 4227,
+      "bytes": 5953173027,
+      "subtree_sha256": "48db6ff78f063589d6e637d659e17b0a61c913e290574ad92ac2a4b31a3a24ff"
+    },
+    "v4_zarr_export_summary.json": {
+      "files": 1,
+      "bytes": 5424,
+      "subtree_sha256": "5b6a89ddc1b8c1e1a671bd85d27b3d9aa2095cb68588edd2a1253622fe969ea1"
+    }
+  }
+}
