@@ -542,6 +542,27 @@ def test_sina_finite_eps_radial_derivative_nonpositive_and_bounded() -> None:
     assert radial_autograd == pytest.approx(radial_analytic, rel=1e-5, abs=1e-12)
     assert abs(radial_autograd) < 1e-5
 
+    # Nonzero angular gradient gth_cell != 0: total-gradient scaling (g_tot -> alpha * g_tot via scaling both w and gth_cell
+    # at fixed detached activity) matches the exact non-positive closed form, distinct from scaling w alone (which rotates g_tot).
+    gth_nz = torch.tensor(rng.normal(scale=0.3, size=(3,) + shape), dtype=torch.float64, requires_grad=True)
+    w_nz = torch.tensor(rng.normal(scale=0.5, size=shape), dtype=torch.float64, requires_grad=True)
+    loss_nz = _sina_penalty(w_nz, n_t, coh_t, spacing, gth_nz)
+    grad_w_nz, grad_gth_nz = torch.autograd.grad(loss_nz, (w_nz, gth_nz))
+    radial_tot_nz = float(torch.sum(w_nz.detach() * grad_w_nz) + torch.sum(gth_nz.detach() * grad_gth_nz))
+    radial_w_only_nz = float(torch.sum(w_nz.detach() * grad_w_nz))
+    with torch.no_grad():
+        g_nz = [_central_gradient(w_nz, axis, spacing[axis]) + gth_nz[axis] for axis in range(3)]
+        g_sq_nz = g_nz[0] * g_nz[0] + g_nz[1] * g_nz[1] + g_nz[2] * g_nz[2]
+        ndg_nz = n_t[0] * g_nz[0] + n_t[1] * g_nz[1] + n_t[2] * g_nz[2]
+        act_nz = g_sq_nz / (g_sq_nz + SINA_ACTIVE_EPS)
+        radial_analytic_nz = float(
+            (-2.0 * coh_t * act_nz * SINA_EPS * (ndg_nz * ndg_nz) / (g_sq_nz + SINA_EPS).pow(2)).sum()
+            / coh_t.sum().clamp_min(1.0)
+        )
+    assert radial_tot_nz <= 0.0
+    assert radial_tot_nz == pytest.approx(radial_analytic_nz, rel=1e-5, abs=1e-12)
+    assert abs(radial_w_only_nz - radial_tot_nz) > 1e-4
+
 
 def test_refine_stage2_sina_handles_partial_remainder_and_empty_pairs(monkeypatch: pytest.MonkeyPatch) -> None:
     """Regression test: Stage-2 batching visits partial remainder pairs and handles n_tot == 0."""
