@@ -1,0 +1,266 @@
+{
+  "PHercParis4": {
+    "scroll": "PHercParis4",
+    "elapsed_seconds": 1810.63,
+    "nonzero_midz_l2": 2436657,
+    "same_windings_collections": 80,
+    "relative_windings_collections": 120,
+    "vc3d_zarr": {
+      "out_zarr_path": "winding_field_vc3d.ome.zarr",
+      "full_shape_zyx": [
+        18946,
+        8174,
+        8174
+      ],
+      "z_band": [
+        7232,
+        17792
+      ],
+      "levels": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "winding_scale": 256.0,
+      "winding_offset": 117.0,
+      "s_theta": -1.0,
+      "min_winding": -115.89271545410156,
+      "max_winding": 7.984740257263184,
+      "valid_voxels_by_level": {
+        "2": 6432774480,
+        "3": 805127400,
+        "4": 100898820,
+        "5": 12676950
+      },
+      "chunks_written_by_level": {
+        "0": 0,
+        "1": 0,
+        "2": 3549,
+        "3": 539,
+        "4": 96,
+        "5": 16
+      }
+    }
+  },
+  "PHerc0332": {
+    "scroll": "PHerc0332",
+    "elapsed_seconds": 0.0,
+    "nonzero_midz_l2": -1,
+    "same_windings_collections": 2,
+    "relative_windings_collections": 2,
+    "vc3d_zarr": {
+      "out_zarr_path": "winding_field_vc3d.ome.zarr",
+      "full_shape_zyx": [
+        8398,
+        3941,
+        3941
+      ],
+      "z_band": [
+        1792,
+        4608
+      ],
+      "levels": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "winding_scale": 256.0,
+      "winding_offset": 61.0,
+      "s_theta": 1.0,
+      "min_winding": -59.6639289855957,
+      "max_winding": 8.024487495422363,
+      "valid_voxels_by_level": {
+        "2": 359480000,
+        "3": 45061984,
+        "4": 5664560,
+        "5": 716056
+      },
+      "chunks_written_by_level": {
+        "0": 0,
+        "1": 0,
+        "2": 288,
+        "3": 64,
+        "4": 12,
+        "5": 2
+      }
+    }
+  },
+  "PHerc0800": {
+    "scroll": "PHerc0800",
+    "elapsed_seconds": 0.0,
+    "nonzero_midz_l2": -1,
+    "same_windings_collections": 2,
+    "relative_windings_collections": 2,
+    "vc3d_zarr": {
+      "out_zarr_path": "winding_field_vc3d.ome.zarr",
+      "full_shape_zyx": [
+        24298,
+        9867,
+        9867
+      ],
+      "z_band": [
+        10752,
+        12800
+      ],
+      "levels": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "winding_scale": 256.0,
+      "winding_offset": 91.0,
+      "s_theta": -1.0,
+      "min_winding": -89.78629302978516,
+      "max_winding": 74.26597595214844,
+      "valid_voxels_by_level": {
+        "2": 1615864320,
+        "3": 202213632,
+        "4": 25334400,
+        "5": 3181248
+      },
+      "chunks_written_by_level": {
+        "0": 0,
+        "1": 0,
+        "2": 936,
+        "3": 210,
+        "4": 40,
+        "5": 12
+      }
+    }
+  },
+  "PHerc0211": {
+    "scroll": "PHerc0211",
+    "elapsed_seconds": 0.0,
+    "nonzero_midz_l2": -1,
+    "same_windings_collections": 2,
+    "relative_windings_collections": 2,
+    "vc3d_zarr": {
+      "out_zarr_path": "winding_field_vc3d.ome.zarr",
+      "full_shape_zyx": [
+        19416,
+        7948,
+        7948
+      ],
+      "z_band": [
+        7424,
+        9472
+      ],
+      "levels": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "winding_scale": 256.0,
+      "winding_offset": 70.0,
+      "s_theta": 1.0,
+      "min_winding": -68.91742706298828,
+      "max_winding": 55.34845733642578,
+      "valid_voxels_by_level": {
+        "2": 752837120,
+        "3": 94263552,
+        "4": 11822720,
+        "5": 1487808
+      },
+      "chunks_written_by_level": {
+        "0": 0,
+        "1": 0,
+        "2": 585,
+        "3": 105,
+        "4": 24,
+        "5": 8
+      }
+    }
+  },
+  "PHerc0139": {
+    "scroll": "PHerc0139",
+    "elapsed_seconds": 0.0,
+    "nonzero_midz_l2": -1,
+    "same_windings_collections": 2,
+    "relative_windings_collections": 2,
+    "vc3d_zarr": {
+      "out_zarr_path": "winding_field_vc3d.ome.zarr",
+      "full_shape_zyx": [
+        20974,
+        6621,
+        6621
+      ],
+      "z_band": [
+        4096,
+        6144
+      ],
+      "levels": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "winding_scale": 256.0,
+      "winding_offset": 61.0,
+      "s_theta": 1.0,
+      "min_winding": -59.34798049926758,
+      "max_winding": 65.81136322021484,
+      "valid_voxels_by_level": {
+        "2": 777208320,
+        "3": 97308928,
+        "4": 12203136,
+        "5": 1535296
+      },
+      "chunks_written_by_level": {
+        "0": 0,
+        "1": 0,
+        "2": 440,
+        "3": 72,
+        "4": 9,
+        "5": 4
+      }
+    }
+  },
+  "PHerc0826": {
+    "scroll": "PHerc0826",
+    "elapsed_seconds": 0.0,
+    "nonzero_midz_l2": -1,
+    "same_windings_collections": 2,
+    "relative_windings_collections": 2,
+    "vc3d_zarr": {
+      "out_zarr_path": "winding_field_vc3d.ome.zarr",
+      "full_shape_zyx": [
+        16920,
+        8169,
+        8169
+      ],
+      "z_band": [
+        8192,
+        10240
+      ],
+      "levels": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "winding_scale": 256.0,
+      "winding_offset": 50.0,
+      "s_theta": 1.0,
+      "min_winding": -48.37419509887695,
+      "max_winding": 38.575843811035156,
+      "valid_voxels_by_level": {
+        "2": 958661120,
+        "3": 120013056,
+        "4": 15046784,
+        "5": 1892160
+      },
+      "chunks_written_by_level": {
+        "0": 0,
+        "1": 0,
+        "2": 540,
+        "3": 80,
+        "4": 12,
+        "5": 4
+      }
+    }
+  }
+}

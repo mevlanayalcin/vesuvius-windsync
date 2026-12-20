@@ -4,6 +4,7 @@
 
 `vesuvius-windsync` integrates sparse, local single-ray crossing probes exported by [`WindingInferenceStore`](https://github.com/ScrollPrize/villa/blob/main/spiral-fitting/winding_supervision.py) into a global 3D continuous winding scalar field $W(z, y, x)$, without GPUs and without human labels as solver inputs.
 
+- **`v4.0` CT-Guided Scale-Invariant Sheet-Normal Alignment (SINA) & Rank-1 Anisotropic CG (`results/v4/`):** A P0 forensic audit of a candidate quadratic tangential-smoothing penalty (`v4.0-CG`: $\beta\|(I - nn^\top)\nabla W\|^2$) proved it is **radially scale-shrinking** ($\nabla W \cdot \nabla_g \|(I - nn^\top)\nabla W\|^2 = 2\|(I - nn^\top)\nabla W\|^2 > 0$), empirically collapsing `PHercParis4` `rw_ols_slope` from `1.0236` (`v3.0`) to **`0.503`** at `beta=200` and **`0.209`** at `beta=1000`. `v4.0` replaces it with the **SINA** loss $\operatorname{coh}\cdot(1 - (n\cdot\nabla W)^2/(\|\nabla W\|^2+\varepsilon))$, which is homogeneous of degree `0` as $\varepsilon \to 0$ ($\nabla W \cdot \nabla_g \mathcal{L}_{\text{SINA}} \equiv 0$, zero radial shrinkage): **`rw_ols_slope = 1.0189`**, `rw_mae = 0.3926` (`-6.5%` vs `v3.0` `0.4201`), and `verified_patches_100226` `MAE 0.5073 -> 0.4610` (`-9.1%`). A frozen spectral **rank-1 ray-collinearity gate** (`rho_col_threshold = 0.99`) separates 3D ray stores (`0.9540`, `0.9751`) from radial-only bundles (`0.9997–0.9998`) — an **`83×–230×`** distance-to-1 gap — activating Rank-1 Aniso-CG only where ray geometry is rank-deficient (`SEG std` drops **`3.6×–7.5×`**, `SEG acc@0.5w` jumps **`7.6×–9.0×`**). All 6 scrolls achieve **sub-`10°`** CT sheet-normal alignment (`5.15°–9.86°`), including strictly blind `PHerc0826` (`51.85° -> 9.52°` on 50/50 split; `9.86°` full solve). Downstream `PHercParis4` 3-seed `fit_spiral.py` lifts strict `verified_patches_100226` satisfied area to **`31.37%`** (Pure, `+3.29 pp` vs `v3.0`) / **`31.52%`** (`+Fibers`, `+3.03 pp` vs `v3.0`) and fixed full-turn `32 um` `Dataset001_Ink` foreground to **`2.530`** (**`+35.5%`**) / **`3.893 cm^2`** (**`+23.3%`**); `PHerc0332` fixed full-turn ink rises **`+89.6%`** (Pure) and **`+4.3%`** (WC21) with explicit `slice_lines` trade-offs documented below.
 - **Global 3D Field Integration & Auto-Chirality (`PHercParis4`, `--spiral-sense auto` -> `s_theta = -1.0`, CPU `213.2s`):** Turns single-ray probes (covering `1.78%–4.43%` of cross-ray human point pairs within `r <= 8..12` voxels) into dense **`99.76%` bounding-box domain coverage** (`16,230 / 16,269` human `relative_windings.json` pairs, **`73.07%` exact**, **`96.25%` within ±1 wrap**, **`MAE = 0.420`**, `r = 0.99858`), cuts pooled `985,074`-vertex `verified_patches_100226` MAE by **`-69.3%`** vs `s_theta = +1` (`1.653 -> 0.507` wraps, `+13.8 pp` within `0.50` from `47.61%` to `61.40%`, driven mainly by fixing the `2`-wrap/turn artifact on `193,297`-vertex multi-turn sheet `0000_low_band_final` [`19.6%` of vertices], alongside patch-level median std `0.349 -> 0.338` and mean patch within-0.50 `78.44% -> 79.24%`), lowers `same_windings` median deviation to **`0.200`** (`95.8% < 1.0`), reaches **`0.287 /1k`** fiber drift, and orders relative-pair MAE monotonically from **`0.358` (Q1)** to **`0.517` (Q4)** via the unsupervised interval-residual atlas.
 - **Unified Downstream `fit_spiral.py` Benchmark (`PHercParis4`, 5 Arms × 3 Seeds):** Adding continuous 3D field supervision (`fibers_plus_windsync`) outperforms `fibers_plus_raw` by **`-41.8%`** on `relative_windings` MAE (`1.201 -> 0.699`), **`-62.4%`** on `same_windings` median deviation (`0.988 -> 0.371`), **`-42.0%`** on fiber drift (`1.020 -> 0.592 /1k`), **`-35.2%`** on `abs_winding` MAE (`0.594 -> 0.385`), and **`+76.0%`** on strict `verified_patches_100226` satisfied area (`16.19% -> 28.49%`; **`+224.4%` / `3.24×`** vs `fibers_only` at `8.78%`). **`windsync_field` alone** (no fibers) beats `fibers_plus_raw` on every evaluated metric (**`-36.0%`** RW MAE, **`-64.4%`** same-sheet, **`-20.9%`** fiber drift, **`+73.4%`** strict area `28.08%` vs `16.19%`).
 - **Unseen Second Public Scroll Generalization (`PHerc0332`, `ACW`, `--spiral-sense auto` -> `s_theta = +1.0`):** On `PHerc0332` (`z=[1800, 4500)`), `auto` selects `s_theta = +1.0` (`c_harm = +0.687`, `31.8s` solve — matching ScrollPrize's horizontal `x -> -x` flip in `ACW` transforms), lifting pure winding-only `fit_spiral.py` slice-line accuracy **`3.89×`** (`f05_cens 11.13% -> 43.25%`), slice coverage `54.31% -> 99.36%`, and cutting sheet jumps `-53.2%`; added to a **multi-source `wc21` baseline** (`79,991` ROI-loaded / `79,971` evaluated ROI patches + `181,462` fibers + `209` seam-anchor PCLs, `input_use_tracks=false`), WindSync cuts slice sheet jumps **`-11.7%`** (`0.733 -> 0.647 /1k`) while improving slice accuracy, held-out anchor off-rate (`30.54% -> 30.14%`), and training patch satisfaction (`17.84% -> 18.28%`, area-weighted `12.94% -> 13.43%`).
@@ -196,6 +197,153 @@ Without any hyperparameter changes (`scripts/run_multiscroll_eval.py`, dense col
 
 ---
 
+## What's New in v4.0.0 — CT-Guided Scale-Invariant Sheet-Normal Alignment (SINA) & Rank-1 Anisotropic CG
+
+`v4.0` keeps every `v1`/`v2`/`v3` solver path and historical benchmark intact (Sections 1–8 above are unchanged) and introduces an optional CT-guided solver (`--ct-zarr`) built from a P0 forensic discovery: naive quadratic tangential smoothing causes radial scale collapse, whereas Euler-homogeneous **SINA** plus a spectral **rank-1 collinearity gate** fixes radial-only drift with zero post-hoc rescaling and zero per-scroll tuning.
+
+### 1. The P0 Forensic Discovery: Why Naive Tangential Smoothing Shrinks the Field
+
+During P0 development, we audited a candidate anisotropic quadratic penalty (`v4.0-CG`) that penalizes the tangential component of $\nabla W$ orthogonal to the local CT sheet normal $n$:
+
+$$\mathcal{L}_{\text{quad}} = \beta\,\big\|(I - nn^{\top})\,\nabla W\big\|^{2}.$$
+
+Because $(I - nn^\top)$ is an orthogonal projector onto the sheet tangent plane, whenever noisy CT normals disagree slightly with $\nabla W$, the radial inner product of $\nabla W$ with the penalty's gradient with respect to $\mathbf{g} = \nabla W$ is strictly positive:
+
+$$\nabla W \cdot \nabla_{\mathbf{g}} \big\|(I - nn^{\top})\nabla W\big\|^{2}
+= 2\,\big\|(I - nn^{\top})\nabla W\big\|^{2} \;>\; 0 .$$
+
+Gradient descent on $\mathcal{L}_{\text{quad}}$ therefore **always** exerts an inward radial shrinkage force on $\|\nabla W\|$, globally compressing the winding scale. The collapse grows monotonically with $\beta$, as confirmed on `PHercParis4` (`results/v4/p0_v4_forensic_results.json`, tested across both chirality signs `s=+1` / `s=-1`):
+
+| `PHercParis4` arm | `rw_ols_slope` | `rw_mae` (wraps) | Verdict |
+| --- | ---: | ---: | --- |
+| `v3.0_shipped` (ray-only isotropic) | `1.0236` | `0.4201` | baseline |
+| `v4.0-CG` `beta=200`, `s=+1` / `s=-1` | `0.5012` / `0.5034` | `4.8370` / `4.8159` | **killed** |
+| `v4.0-CG` `beta=1000`, `s=+1` / `s=-1` | `0.2060` / `0.2088` | `7.7356` / `7.7056` | **killed** |
+| **`v4.0` SINA `lam=0.25`** | **`1.0189`** | **`0.3926`** | **shipped** |
+
+Slope collapses monotonically with `beta` (`1.0236 -> 0.503 -> 0.209`) while MAE inflates `11×–18×`. The failure is structural, not a hyperparameter issue.
+
+### 2. The SINA Fix: An Euler-Homogeneous Penalty with Zero Radial Shrinkage
+
+`v4.0` replaces the quadratic tangential penalty with **Scale-Invariant Sheet-Normal Alignment (SINA)** weighted by CT structure-tensor coherence $\operatorname{coh}$:
+
+$$\mathcal{L}_{\text{SINA}} = \lambda_{\text{sina}}\,\operatorname{coh}\cdot\left(1 - \frac{(n \cdot \nabla W)^{2}}{\|\nabla W\|^{2} + \varepsilon}\right) = \lambda_{\text{sina}}\,\operatorname{coh}\cdot\left\|(I - nn^{\top})\,\frac{\nabla W}{\sqrt{\|\nabla W\|^{2} + \varepsilon}}\right\|^{2}.$$
+
+As $\varepsilon \to 0$, $\mathcal{L}_{\text{SINA}}$ is homogeneous of degree `0` in $\nabla W$ and minimized when $\nabla W \parallel n$. By Euler's homogeneous function theorem:
+
+$$\nabla W \cdot \nabla_{\mathbf{g}} \mathcal{L}_{\text{SINA}} \equiv 0 .$$
+
+The radial direction is a **null direction** of the penalty by construction: SINA applies pure rotational torque aligning winding contours with papyrus sheets in CT without ever shrinking $\|\nabla W\|$. On `PHercParis4`, `v4.0` preserves unit slope (`rw_ols_slope = 1.0189`) while cutting `rw_mae` by `-6.5%` (`0.4201 -> 0.3926`) and `verified_patches_100226` vertex MAE by `-9.1%` (`0.5073 -> 0.4610`, median patch std `0.3382 -> 0.2894`, `-14.4%`).
+
+On the radial-only unseen scrolls (`PHerc0139`, `PHerc0211`), the killed `v4.0-CG` candidate collapsed held-out ray accuracy and slope, whereas `v4.0` SINA + Rank-1 Aniso-CG preserves near-unit held-out slope while improving reference `.tifxyz` segment alignment `8×–9×` (`results/v4/p0_v4_forensic_results.json`, `results/v4/p0_v4_final_gate_results.json`):
+
+| Scroll (50/50 ray split) | Arm | Held-out ray `acc@0.5w` ↑ | Held-out origin slope | `.tifxyz` SEG `acc@0.5w` ↑ | `.tifxyz` SEG `std` ↓ |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `PHerc0139` | `v3.0_50pct_split` | `98.97%` | `1.0031` | `2.45%` | `11.008` |
+| `PHerc0139` | `v4.0-CG` `beta=200` (killed) | `38.54%` | `0.4564` | — | — |
+| `PHerc0139` | **`v4.0` SINA `lam=0.25`** | **`99.58%`** | **`0.9887`** | **`22.14%`** (`9.0×`) | **`1.719`** (`6.4×`) |
+| `PHerc0211` | `v3.0_50pct_split` | `98.27%` | `0.9947` | `3.89%` | `12.206` |
+| `PHerc0211` | `v4.0-CG` `beta=200` (killed) | `71.69%` | `0.6075` | — | — |
+| `PHerc0211` | **`v4.0` SINA `lam=0.25`** | **`98.51%`** | **`0.9812`** | **`31.63%`** (`8.1×`) | **`1.638`** (`7.5×`) |
+
+### 3. Spectral Rank-1 Collinearity Gate & Frozen Zero-Scroll-Branch Hyperparameters
+
+Stage-1 Rank-1 Aniso-CG (`beta_rank1 = 5.0`) is only needed when the input ray crossings are effectively rank-1 (e.g. radial-only ray bundles that do not constrain lateral sheet orientation). `v4.0` measures the median spectral collinearity $\rho_{\text{col}} = \lambda_1 / \operatorname{tr}(\Sigma)$ of the **ray-crossing direction tensor** $\Sigma$ over occupied coarse cells, and activates Rank-1 Aniso-CG solely when $\rho_{\text{col}} \ge 0.99$:
+
+| Scroll | Storage class | `rho_col_p50` | Rank-1 branch | `1 - rho_col` |
+| --- | --- | ---: | :---: | ---: |
+| `PHercParis4` | 3D ray store | `0.9540` | off | `4.60e-2` |
+| `PHerc0332` | 3D ray store | `0.9751` | off | `2.49e-2` |
+| `PHerc0139` | radial-only bundle | `0.9997` | on | `3.0e-4` |
+| `PHerc0211` | radial-only bundle | `0.9997` | on | `3.0e-4` |
+| `PHerc0800` | radial-only bundle | `0.9998` | on | `2.0e-4` |
+| `PHerc0826` | radial-only bundle | `0.9998` | on | `2.0e-4` |
+
+The gate separates the two ray-geometry classes by **`83×–230×`** in distance-to-1 (`2.49e-2` to `4.60e-2` vs `2.0e-4` to `3.0e-4`), with the frozen threshold `0.99` sitting cleanly between them. Frozen hyperparameters are identical across all 6 scrolls (`results/v4/v4_6scrolls_summary.json::frozen_params`):
+
+| Parameter | Value | Role |
+| --- | ---: | --- |
+| `lam_sina` | `0.25` | Stage-2 SINA rotational alignment weight |
+| `beta_rank1` | `5.0` | Stage-1 Rank-1 Aniso-CG weight (active only when `rho_col >= 0.99`) |
+| `rho_col_threshold` | `0.99` | Frozen spectral ray-collinearity gate |
+
+**Helmholtz–Hodge CT-completed Auto-Chirality.** Stage-1 chirality uses the ray-derived Helmholtz–Hodge harmonic circulation `c_harm_ray` (with CT structure-tensor Hodge completion `c_harm_st_hodge` available as a fallback when ray circulation is weak or degenerate). All six scrolls resolve their sign automatically without hardcoded scroll branches (`PHercParis4` `-0.5681 -> -1.0`; `PHerc0332` `+0.6868 -> +1.0`; `PHerc0139` `+1.5117 -> +1.0`; `PHerc0211` `+0.8181 -> +1.0`; `PHerc0800` `-2.5252 -> -1.0`; `PHerc0826` `+2.9940 -> +1.0`).
+
+### 4. Exact Six-Scroll `v4.0` Summary (`results/v4/v4_6scrolls_summary.json`)
+
+All six scrolls use one frozen hyperparameter set and no per-scroll tuning.
+
+| Scroll | Storage class | `rho_col_p50` | Rank-1 | `s_theta` | CT sheet-normal median angle ↓ | `p75` angle | Median SEG `std` (wraps) ↓ | SEG `acc@0.5w` ↑ | Solve time |
+| --- | --- | ---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `PHercParis4` | 3D ray store | `0.9540` | off | `-1.0` | **`5.15°`** | `7.79°` | *(`verified_patches` slate)* | — | `206.79 s` |
+| `PHerc0332` | 3D ray store | `0.9751` | off | `+1.0` | **`6.03°`** | `9.03°` | *(`slice_lines` slate)* | — | `10.79 s` |
+| `PHerc0139` | radial-only | `0.9997` | on | `+1.0` | **`6.19°`** | `9.54°` | `1.6249` (`16` segs) | `22.85%` | `187.12 s` |
+| `PHerc0211` | radial-only | `0.9997` | on | `+1.0` | **`7.52°`** | `11.67°` | `1.6641` (`1` seg) | `31.87%` | `185.50 s` |
+| `PHerc0800` | radial-only | `0.9998` | on | `-1.0` | **`9.78°`** | `15.02°` | `2.3289` (`6` segs) | `27.64%` | `420.25 s` |
+| `PHerc0826` | radial-only, **strictly blind** | `0.9998` | on | `+1.0` | **`9.86°`** | `15.54°` | *(`0` ref segs in band)* | — | `202.03 s` |
+
+`PHerc0826` is solved with no reference segments inside its `z` band (`[8192, 10240)`); its alignment is measured against CT alone. `v3.0` left this scroll at **`51.85°`**; `v4.0` reaches **`9.52°`** (`results/v4/p1b_blind_0826_results.json`) — a **`5.4x`** reduction with zero supervision from the blind scroll.
+
+### 5. `PHercParis4` Paired 3-Seed Downstream A/B (`fit_spiral.py` + `verified_patches_100226`)
+
+Both `v3.0` and `v4.0` arms are 3-seed paired runs of the same protocol; `±` is std across seeds. `v3.0` arms come from `results/ab_rocm_v2/`, `v4.0` arms from `results/v4/v4_ab_paris4/`.
+
+Both `v3.0` (`results/ab_rocm_v2/`) and `v4.0` (`results/v4/v4_ab_paris4/`) arms are 3-seed paired runs of the same `fit_spiral.py` protocol; `±` denotes sample std (`ddof=1`) across 3 seeds. Note `v4_ab_paris4/raw` re-runs match `ab_rocm_v2/raw` (`1.2016 ± 0.0066`, `12.15% ± 0.11%`).
+
+| `PHercParis4` arm (3 seeds) | `relative_windings` MAE ↓ | Strict `verified_patches_100226` satisfied area ↑ | Fixed full-turn `32 um` `Dataset001_Ink` (`cm^2`) ↑ |
+| --- | ---: | ---: | ---: |
+| `raw` (`ab_rocm_v2` / `v4_ab_paris4`) | `1.2025 ± 0.0072` / `1.2016 ± 0.0066` | `12.10% ± 0.10` / `12.15% ± 0.11` | `1.867 ± 0.164` |
+| `v3.0` `windsync_field` | `0.7688 ± 0.0052` | `28.08% ± 0.19` | — |
+| **`v4.0` `v4_field`** | **`0.7603 ± 0.0063`** | **`31.37% ± 0.32`** | **`2.530 ± 0.261`** (**`+35.5%`**) |
+| `fibers_plus_raw` (`ab_rocm_v2` / `v4_ab_paris4`) | `1.2013 ± 0.0186` / `1.2011 ± 0.0159` | `16.19% ± 1.82` / `15.97% ± 1.70` | `3.157 ± 0.237` |
+| `v3.0` `fibers_plus_windsync` | `0.6990 ± 0.0267` | `28.49% ± 1.39` | — |
+| **`v4.0` `fibers_plus_v4`** | **`0.6908 ± 0.0291`** | **`31.52% ± 0.10`** | **`3.893 ± 0.093`** (**`+23.3%`**) |
+
+Against the matching `v3.0` arm, `v4.0` improves `relative_windings` MAE across `6/6` individual seeds (`-1.1%` Pure, `-1.2%` `+Fibers`) and lifts strict patch area by **`+3.29 pp`** (Pure) and **`+3.03 pp`** (`+Fibers`) with seed std dropping to `0.10 pp` on `+Fibers`. On the fixed full-turn `32 um` `Dataset001_Ink` sampler (both arms rendered identically, `3/3` seeds non-overlapping), Pure recovers `1.867 -> 2.530 cm^2` (**`+35.5%`**, `fg_frac +39.1%`) and `+Fibers` recovers `3.157 -> 3.893 cm^2` (**`+23.3%`**, `line_gap_count 693.7 -> 904.7` **`+30.4%`**).
+
+### 6. `PHerc0332` 2-Seed Downstream + Ink, With the Trade-Offs Stated Plainly
+
+`PHerc0332` is the honest-counterexample scroll. All figures are 2-seed means (`results/v4/v4_ab_0332/`, `results/pherc0332_track3_v2/`, `results/v4/v3_0332_ink_s0/`).
+
+| `PHerc0332` arm (2 seeds) | `slice_lines` `f05_cens` ↑ | Sheet jumps `/1k` ↓ | Held Anchor Off-Rate ↓ | Fixed full-turn `32 um` ink (`cm^2`) ↑ |
+| --- | ---: | ---: | ---: | ---: |
+| `pure` `raw` | `11.13%` | `11.050` | `92.91%` | `0.407` |
+| `pure` `v3.0` | **`43.25%`** | `5.170` | `96.92%` | `0.725` *(s0)* |
+| **`pure` `v4.0`** | `41.96%` | **`4.579`** (**`-11.4%`** vs `v3.0`) | `96.98%` | **`0.772`** (**`+89.6%`**) |
+| `wc21` `raw` | `78.39%` | `0.733` | `30.54%` | `0.991` |
+| `wc21` `v3.0` | **`78.71%`** | **`0.647`** | `30.14%` | `1.017` *(s0)* |
+| **`wc21` `v4.0`** | `78.40%` | `0.690` | **`29.97%`** | **`1.033`** (**`+4.3%`**) |
+
+**Where `v4.0` wins:** sheet jumps fall `-11.4%` versus `v3.0` on `pure` (`5.170 -> 4.579 /1k`, `-58.6%` versus raw), `wc21` held-out anchor off-rate reaches the best mark (`30.54% -> 30.14% -> 29.97%`), and fixed full-turn `32 um` ink area rises `+89.6%` (Pure, `gaps +39.7%`, `col 2.69×`) and `+4.3%` (WC21, beating both raw `0.991` and `v3.0` `s0` `1.017 cm^2`).
+
+**Where `v3.0` was slightly higher, stated without softening:** on `pure`, `f05_cens` is **`43.25%` (`v3.0`) vs `41.96%` (`v4.0`)** — a `-1.29 pp` regression (still `3.77×` raw `11.13%`). On standalone `PHerc0332` `slice_lines` median std (51 lines), `v3.0` scores **`0.8936`** against `v4.0`'s **`1.0222`** on 38.4 um CT (`results/v4/p1b_0332_and_blind_0826_results.json`), while `v4.0` improves 50/50 held-out rays (`MAE 0.1195 -> 0.1176`, `k5 slope 0.9936 -> 0.9982`) and 119-fiber anchors (`median_abs 0.4838 -> 0.4807`, `median_slope 1.0261 -> 1.0155`). On `wc21`, `v4.0`'s `0.690 /1k` jump rate improves on raw (`0.733`) but sits slightly above `v3.0` (`0.647`). We keep the frozen hyperparameters (`lam_sina=0.25, beta_rank1=5.0, rho_col=0.99`) untouched across all 6 scrolls rather than per-scroll tuning.
+
+### 7. `v4.0` Figures
+
+Generated by `scripts/generate_v4_figures.py` from the frozen `results/v4/*.json` artifacts; every scalar in each panel is loaded at run time, no metric is hardcoded.
+
+| Scale-Collapse Forensics, Rank-1 Gate & CT Alignment | Unseen-Scroll Segments, Paired Downstream, Trade-Off |
+| :---: | :---: |
+| ![v4 Scale Collapse Forensics](assets/v4_scale_collapse_forensics.png) | ![v4 6-Scroll Aniso Comparison](assets/v4_6scroll_aniso_comparison.png) |
+
+| Unseen-Scroll CT vs `v3.0` Phase vs `v4.0` SINA Phase (`4x3`) |
+| :---: |
+| ![v4 Unseen Phase Alignment Gallery](assets/v4_unseen_phase_alignment_gallery.png) |
+
+- `v4_scale_collapse_forensics.png` — (a) slope/MAE across `v3.0`, killed `beta=200`/`beta=1000` and SINA; (b) radial-only held-out accuracy and origin slope; (c) `rho_col` across all 6 scrolls with the frozen `0.99` gate; (d) 6-scroll CT sheet-normal alignment including the blind `51.85° -> 9.52°` hold-out.
+- `v4_6scroll_aniso_comparison.png` — (a) unseen `.tifxyz` SEG `std` and `acc@0.5w`; (b) paired 3-seed downstream MAE with strict patch dots; (c) fixed full-turn `32 um` ink area with per-arm `n`; (d) honest `PHerc0332` trade-off bars.
+- `v4_unseen_phase_alignment_gallery.png` — rows `PHerc0139`, `PHerc0211`, `PHerc0800`, `PHerc0826` (strictly blind); columns CT mid-slice, `v3.0` `cos(2*pi*W)`, `v4.0` SINA `cos(2*pi*W)`.
+
+Unseen-scroll reference-segment collapse versus `v3.0` (`results/v4/p0_v4_final_gate_results.json`, `results/v3_multiscroll_eval.json`, `results/v4/v4_6scrolls_summary.json`):
+
+| Unseen scroll | SEG `std` `v3.0 -> v4.0` | Ratio ↓ | SEG `acc@0.5w` `v3.0 -> v4.0` | Ratio ↑ |
+| --- | ---: | ---: | ---: | ---: |
+| `PHerc0139` | `11.008 -> 1.719` | **`6.4x`** | `2.45% -> 22.14%` | **`9.0x`** |
+| `PHerc0211` | `12.206 -> 1.638` | **`7.5x`** | `3.89% -> 31.63%` | **`8.1x`** |
+| `PHerc0800` | `8.386 -> 2.329` | **`3.6x`** | `3.65% -> 27.64%` | **`7.6x`** |
+
+---
+
 ## Visual Results
 
 ### v3.0 Figures (`scripts/generate_v3_figures.py`)
@@ -260,6 +408,47 @@ pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -e ".[dev]"
 pytest -v
 ```
+
+### Solve a `v4.0` CT-Guided SINA Field
+
+```bash
+# CT-guided SINA + rank-1 Aniso-CG (`rho_col >= 0.99` arms the rank-1 branch automatically)
+windsync solve \
+  --winding-dir ./data/PHercParis4/winding_inference \
+  --umbilicus ./data/PHercParis4/umbilicus.json \
+  --ct-zarr ./data/PHercParis4/ct.zarr/3 \
+  --ct-scale 2.0 \
+  --ct-downsample 2 \
+  --out-dir ./outputs/v4/phercparis4 \
+  --spiral-sense auto \
+  --lam-sina 0.25 \
+  --beta-rank1 5.0 \
+  --num-threads 32
+
+# Stream the released v4.0 VC3D OME-Zarr winding field directly from Hugging Face
+#   https://huggingface.co/datasets/mevlanayalcin/vesuvius-windsync-scrolls
+#   path: v4/<SCROLL>/winding_field_vc3d.ome.zarr  (levels 2..5, uint16, scale=1/256, 0 = invalid)
+```
+
+```python
+import zarr  # streaming read, no local download required
+store = zarr.open(
+    "hf://datasets/mevlanayalcin/vesuvius-windsync-scrolls/v4/PHercParis4/winding_field_vc3d.ome.zarr",
+    mode="r",
+)
+winding_l2 = store["2"]  # (z, y, x) uint16; decode: W = raw / winding_scale - winding_offset (0 = invalid)
+```
+
+| Scroll | Released `v4/<SCROLL>/winding_field_vc3d.ome.zarr` | Levels populated |
+| --- | :---: | :---: |
+| `PHercParis4` | `v4/PHercParis4/winding_field_vc3d.ome.zarr` | `2..5` |
+| `PHerc0332` | `v4/PHerc0332/winding_field_vc3d.ome.zarr` | `2..5` |
+| `PHerc0800` | `v4/PHerc0800/winding_field_vc3d.ome.zarr` | `2..5` |
+| `PHerc0211` | `v4/PHerc0211/winding_field_vc3d.ome.zarr` | `2..5` |
+| `PHerc0139` | `v4/PHerc0139/winding_field_vc3d.ome.zarr` | `2..5` |
+| `PHerc0826` | `v4/PHerc0826/winding_field_vc3d.ome.zarr` | `2..5` |
+
+*(All 6 scrolls populate levels `2..5` with `levels 0..1` empty, per `results/v4/v4_zarr_export_summary.json`.)*
 
 ### Reproduce PHercParis4 Results
 
@@ -367,6 +556,13 @@ windsync query \
 
 # Reproduce v3.0 publication figures from frozen results/ JSONs + raw evaluation assets
 python scripts/generate_v3_figures.py --results-dir results --raw-dir ./data/v3_raw --out-dir assets
+
+# Reproduce v4.0 publication figures from the frozen results/v4 JSONs + CT/winding slice bundles
+python scripts/generate_v4_figures.py \
+  --results-dir results/v4 \
+  --repo-results-dir results \
+  --slices-dir ./data/v4_slices \
+  --out-dir assets
 ```
 
 ---

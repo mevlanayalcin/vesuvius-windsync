@@ -1,0 +1,64 @@
+{
+  "arm_label": "pherc0332_pure_raw_s1",
+  "windings": [
+    16,
+    36
+  ],
+  "z_range": [
+    1800.0,
+    4500.0
+  ],
+  "pixel_size_um": 32.0,
+  "strip_shape_hw": [
+    808,
+    21198
+  ],
+  "surface_area_cm2": 175.39055616000002,
+  "dr_per_winding_vx": 19.752220153808594,
+  "theta_yx_order": "sin_cos",
+  "hr_crop_shape_hw": [
+    1900,
+    22678
+  ],
+  "hr_tifxyz_dir": "out/v4_ab_0332/pure_raw_s1/surface_ink/w022-028_9_6um.tifxyz",
+  "ink_metrics": {
+    "ink_dir": "out/v4_ab_0332/pure_raw_s1/surface_ink/ink",
+    "model": "models/ink-coverage-32um",
+    "model_dir": "models/ink-coverage-32um",
+    "checkpoint": "checkpoint_final.pth",
+    "folds": [
+      0,
+      1,
+      2
+    ],
+    "fg_threshold": 0.5,
+    "col_width_px": 850.0,
+    "col_width_tol": 0.15,
+    "line_pitch_px": [
+      80.0,
+      120.0
+    ],
+    "total_fg_pixels": 43170,
+    "total_pixels": 17127984,
+    "overall_fg_fraction": 0.0025204367309077354,
+    "overall_line_score": 0.6293566856178523,
+    "overall_column_score": 0.05750727522830654,
+    "total_fg_area_cm2": 0.44206080000000003,
+    "pixel_size_um": 32.0
+  },
+  "ink_detail_metrics": {
+    "fg_pixels": 43170,
+    "total_pixels": 17127984,
+    "fg_fraction": 0.0025204367309077354,
+    "fg_area_cm2": 0.44206080000000003,
+    "line_score": 0.6293566856178523,
+    "line_median_pitch_px": 113,
+    "line_gap_count": 190,
+    "col_score": 0.05750727522830654,
+    "col_width_conformity": 0.06814233471058159,
+    "col_gap_contrast": 0.843928748149811,
+    "col_count": 33,
+    "col_median_width_px": 229
+  },
+  "elapsed_seconds": 161.88749718497274
+}

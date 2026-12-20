@@ -1,0 +1,70 @@
+{
+  "timestamp_utc": "2026-12-19T17:51:05Z",
+  "v3.0_50pct": {
+    "s_theta": 1.0,
+    "heldout": {
+      "n_intervals": 200000,
+      "heldout_mae": 0.1253,
+      "heldout_med_ae": 0.0804,
+      "heldout_acc_025w": 0.8772,
+      "heldout_acc_050w": 0.9713,
+      "heldout_ols_slope": 1.2712,
+      "heldout_origin_slope": 0.9955,
+      "heldout_k5_mae": 0.329,
+      "heldout_k5_origin_slope": 0.9972
+    },
+    "ct_alignment": {
+      "n_coh_cells": 684180,
+      "median_angle_deg": 51.85,
+      "p75_angle_deg": 72.29,
+      "mean_sin2": 0.58224,
+      "median_grad_mag": 0.04742
+    }
+  },
+  "v4_BLIND_l0.25": {
+    "meta": {
+      "chirality": {
+        "c_harm_ray": 3.2133,
+        "c_harm_st_hodge": -0.2647,
+        "s_theta_auto": 1.0,
+        "source": "ray_hodge"
+      },
+      "s_theta_used": 1.0,
+      "collinearity": {
+        "n_occ_cells": 520418,
+        "rho_col_p25": 0.9988,
+        "rho_col_p50": 0.9998,
+        "rho_col_p75": 1.0
+      },
+      "stage1_mode": "aniso_cg_rank1",
+      "lam_sina": 0.25,
+      "beta_rank1": 5.0,
+      "s2_meta": {
+        "lam_sina": 0.25,
+        "s_theta": 1.0,
+        "final_huber": 0.01666,
+        "final_sina_sin2": 0.0618,
+        "final_med_res": 0.09007,
+        "elapsed_s": 21.38
+      }
+    },
+    "heldout": {
+      "n_intervals": 200000,
+      "heldout_mae": 0.1483,
+      "heldout_med_ae": 0.0833,
+      "heldout_acc_025w": 0.8666,
+      "heldout_acc_050w": 0.9566,
+      "heldout_ols_slope": 0.7578,
+      "heldout_origin_slope": 0.9365,
+      "heldout_k5_mae": 0.4552,
+      "heldout_k5_origin_slope": 0.9458
+    },
+    "ct_alignment": {
+      "n_coh_cells": 672632,
+      "median_angle_deg": 9.52,
+      "p75_angle_deg": 15.04,
+      "mean_sin2": 0.06666,
+      "median_grad_mag": 0.05932
+    }
+  }
+}

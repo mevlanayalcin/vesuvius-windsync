@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vesuvius-windsync"
-version = "3.0.0"
-description = "Zero-GPU Helmholtz-Hodge 3D winding potential solver, topological defect atlas, and automatic VC3D constraint generator for Vesuvius Challenge Herculaneum scroll unwrapping"
+version = "4.0.0"
+description = "Zero-GPU Helmholtz-Hodge 3D winding potential solver with CT-guided scale-invariant sheet-normal alignment (SINA) and rank-conditioned anisotropic 3D winding field refinement for Vesuvius Challenge Herculaneum scroll unwrapping"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
