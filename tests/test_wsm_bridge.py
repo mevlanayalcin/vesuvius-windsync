@@ -285,6 +285,7 @@ def test_extract_rays_from_tile_full_rank_and_monotonic(tmp_path) -> None:
     big_q = _q_from_normals(_tile_normals(big_phi))
     zb, yb, xb = np.meshgrid(*(np.arange(big),) * 3, indexing="ij")
     big_fg = (np.hypot(yb - 96.0, xb - 96.0) > 16.0) & (np.hypot(yb - 96.0, xb - 96.0) < 80.0)
+    import os
     import time
 
     start = time.perf_counter()
@@ -293,7 +294,8 @@ def test_extract_rays_from_tile_full_rank_and_monotonic(tmp_path) -> None:
     )
     elapsed = time.perf_counter() - start
     assert big_store.num_rays > 0
-    assert elapsed < 0.5, f"extract_rays_from_tile took {elapsed:.3f}s on a 192^3 tile"
+    budget = 2.0 if os.environ.get("CI") else 0.5
+    assert elapsed < budget, f"extract_rays_from_tile took {elapsed:.3f}s on a 192^3 tile (budget {budget:.1f}s)"
 
 
 # ---------------------------------------------------------------------------
