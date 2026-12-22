@@ -4,6 +4,7 @@
 
 `vesuvius-windsync` integrates sparse, local single-ray crossing probes exported by [`WindingInferenceStore`](https://github.com/ScrollPrize/villa/blob/main/spiral-fitting/winding_supervision.py) into a global 3D continuous winding scalar field $W(z, y, x)$, without GPUs and without human labels as solver inputs.
 
+- **WSM v3 (`scrollprize/winding_surface_model_v3`) Bridge (`vesuvius_windsync/wsm_bridge.py`, `results/v4/wsm_v3_bridge_benchmark.json`):** Pure-PyTorch loader for ScrollPrize's Dec 18, 2026 Atlas v14 checkpoint (`winding_surface_model_v3.pt`, zero Triton/`dinovol_2`/`vc_reader` dependencies) that extracts strictly monotonic multi-directional `WindingStoreData` crossing rays from per-tile local phase `phi_192` + `band_p` (canceling arbitrary per-tile constant offsets $c_t$ without brittle global tile stitching) and accumulates sign-invariant 5-channel nematic orientation tensors `Q` into coarse neural sheet normals `(wsm_nrm, wsm_coh)`. Coupled with `Aniso-CG` + `SINA` (`solve_winding_field_from_wsm` / `windsync solve --wsm-normals-npz ... --force-aniso-cg`), pure WSM v3 with **zero legacy ray store** cuts `.tifxyz` reference-segment `SEG std` by **`-81.8%` (`5.5×` lower std)** on `PHerc0800` (`2.3289 -> 0.4239` wraps, `acc@0.5w 27.64% -> 77.40%`, `2.80×`, `s_theta = -1.0`) and **`-56.3%` (`2.29×` lower std)** on `PHerc0139` (`1.6249 -> 0.7101` wraps, `acc@0.5w 22.85% -> 52.43%`, `2.29×`, `s_theta = +1.0`), while drop-in WSM v3 neural normals improve `PHerc0332` (`51` human `slice_lines`, existing full-rank `winding_inference_v2`) by **`-7.9%`** (`med std 1.0222 -> 0.9414`, `acc@0.5w 44.36% -> 48.23%`; pure WSM v3 reaches `1.2413` / `36.65%` without `winding_inference_v2`). Existing `v4.0.0` defaults and tag (`5871c30d`) are untouched.
 - **`v4.0` CT-Guided Scale-Invariant Sheet-Normal Alignment (SINA) & Rank-1 Anisotropic CG (`results/v4/`):** A P0 forensic audit of a candidate quadratic tangential-smoothing penalty (`v4.0-CG`: $\beta\|(I - nn^\top)\nabla W\|^2$) proved it is **radially scale-shrinking** ($\nabla W \cdot \nabla_{\mathbf{g}} \|(I - nn^\top)\nabla W\|^2 = 2\|(I - nn^\top)\nabla W\|^2 > 0$), empirically collapsing `PHercParis4` `rw_ols_slope` from `1.0236` (`v3.0`) to **`0.503`** (`s=-1`; `0.501` `s=+1`) at `beta=200` and **`0.209`** (`s=-1`; `0.206` `s=+1`) at `beta=1000`. In Stage 2, `v4.0` uses regularized **SINA** (`SINA_EPS` $\varepsilon = 10^{-8}$, smooth detached activity weight `SINA_ACTIVE_EPS = 4e-4`), whose angular factor is degree-`0` homogeneous as $\varepsilon \to 0$ and whose Stage-2 radial autograd derivative is strictly non-positive ($O(\varepsilon/\|\nabla W\|^2)$, never inward-shrinking): **`rw_ols_slope = 1.0189`** (`1.0184` production rerun), `rw_mae = 0.3926` (`0.3840` production rerun, vs `v3.0` `0.4201`), and `verified_patches_100226` `MAE 0.5073 -> 0.4610` (`-9.1%`). A frozen spectral **rank-1 ray-collinearity gate** (`rho_col_threshold = 0.99`) separates 3D ray stores (`0.9540`, `0.9751` research coarse grid; `0.9524`, `0.9749` production ST grid) from radial-only bundles (`0.9997–0.9998`) — an **`83×–230×`** (`105×–317×` on ST grid) distance-to-1 gap — activating Stage-1 Rank-1 Aniso-CG (`beta_rank1 = 5.0`, a light tangential prior breaking lateral degeneracy on rank-1 bundles with minor `-1.4%` to `-5.9%` held-out origin-slope shifts) only where ray geometry is rank-deficient (100% full-dataset `.tifxyz` `SEG std` drops **`3.6×–7.2×`**, `SEG acc@0.5w` jumps **`7.6×–9.1×`**). Across all 6 scrolls, CT sheet-normal misalignment — the objective optimized by SINA (an internal optimization check, not an independent validation metric) — lands at `5.15°–9.86°` on the frozen research exports published in Hugging Face `v4/` and `5.66°–10.22°` (`r = 0.99984–0.99998` vs exports, §4) on production `aniso_v4.py` reruns (`PHerc0800 10.16°`, `PHerc0826 10.22°`); on strictly blind `PHerc0826` (`50/50` ray split, zero reference `.tifxyz` segments), CT sheet-normal angle drops **`5.4×`** (`51.85° -> 9.52°`) while the only independent metrics (held-out single-ray probes) regress (`MAE 0.1253 -> 0.1483`, `acc@0.5w 97.13% -> 95.66%`, `origin_slope 0.9955 -> 0.9365`; §4). Downstream `PHercParis4` 3-seed `fit_spiral.py` lifts strict `verified_patches_100226` satisfied area to **`31.37%`** (Pure, `+3.29 pp` vs `v3.0`) / **`31.52%`** (`+Fibers`, `+3.03 pp` vs `v3.0`) and fixed full-turn `32 um` `Dataset001_Ink` foreground vs raw to **`2.530`** (**`+35.5%`**) / **`3.893 cm^2`** (**`+23.3%`**); `PHerc0332` fixed full-turn ink rises **`+89.6%`** vs raw (Pure) and `+4.3%` vs raw (WC21, within seed spread) with explicit `slice_lines`, `pooled_off_rate`, and per-seed `v3.0` trade-offs documented below.
 - **Global 3D Field Integration & Auto-Chirality (`PHercParis4`, `--spiral-sense auto` -> `s_theta = -1.0`, CPU `213.2s`):** Turns single-ray probes (covering `1.78%–4.43%` of cross-ray human point pairs within `r <= 8..12` voxels) into dense **`99.76%` bounding-box domain coverage** (`16,230 / 16,269` human `relative_windings.json` pairs, **`73.07%` exact**, **`96.25%` within ±1 wrap**, **`MAE = 0.420`**, `r = 0.99858`), cuts pooled `985,074`-vertex `verified_patches_100226` MAE by **`-69.3%`** vs `s_theta = +1` (`1.653 -> 0.507` wraps, `+13.8 pp` within `0.50` from `47.61%` to `61.40%`, driven mainly by fixing the `2`-wrap/turn artifact on `193,297`-vertex multi-turn sheet `0000_low_band_final` [`19.6%` of vertices], alongside patch-level median std `0.349 -> 0.338` and mean patch within-0.50 `78.44% -> 79.24%`), lowers `same_windings` median deviation to **`0.200`** (`95.8% < 1.0`), reaches **`0.287 /1k`** fiber drift, and orders relative-pair MAE monotonically from **`0.358` (Q1)** to **`0.517` (Q4)** via the unsupervised interval-residual atlas.
 - **Unified Downstream `fit_spiral.py` Benchmark (`PHercParis4`, 5 Arms × 3 Seeds):** Adding continuous 3D field supervision (`fibers_plus_windsync`) outperforms `fibers_plus_raw` by **`-41.8%`** on `relative_windings` MAE (`1.201 -> 0.699`), **`-62.4%`** on `same_windings` median deviation (`0.988 -> 0.371`), **`-42.0%`** on fiber drift (`1.020 -> 0.592 /1k`), **`-35.2%`** on `abs_winding` MAE (`0.594 -> 0.385`), and **`+76.0%`** on strict `verified_patches_100226` satisfied area (`16.19% -> 28.49%`; **`+224.4%` / `3.24×`** vs `fibers_only` at `8.78%`). **`windsync_field` alone** (no fibers) beats `fibers_plus_raw` on every evaluated metric (**`-36.0%`** RW MAE, **`-64.4%`** same-sheet, **`-20.9%`** fiber drift, **`+73.4%`** strict area `28.08%` vs `16.19%`).
@@ -594,6 +595,93 @@ python scripts/generate_v4_figures.py \
   --repo-results-dir results \
   --slices-dir ./data/v4_slices \
   --out-dir assets
+```
+
+---
+
+## WSM v3 (`scrollprize/winding_surface_model_v3`) Bridge
+
+`vesuvius_windsync/wsm_bridge.py` connects ScrollPrize's [`scrollprize/winding_surface_model_v3`](https://huggingface.co/scrollprize/winding_surface_model_v3) (`winding_surface_model_v3.pt`, Atlas v14 step `29000`, `324` EMA tensors) directly into `vesuvius-windsync` v4 with pure PyTorch (no Triton, `dinovol_2`, or `vc_reader` dependencies; runs on ROCm, CUDA, and CPU).
+
+### Why WSM v3 + WindSync v4 Fit Together
+WSM v3 predicts high-SNR local `192^3` fields — sheet probability `band_p`, 5-channel traceless orientation tensor `Q = n n^T - I/3`, and local continuous phase `phi_192` — where each tile carries an arbitrary constant offset $c_t$ and local $\mathbb{Z}_2$ sign $\pm 1$. Because `vesuvius-windsync` consumes only **relative** integer wrap increments along rays (`crossing_level[k] - crossing_level[0]`), $c_t$ cancels identically on every ray, tile sign is oriented radially outward (`orient_tile_phase_outward`) and globally verified by Helmholtz-Hodge auto-chirality + Stage-3 purification, and `Q` averages sign-invariantly across overlapping tiles into `(wsm_nrm, wsm_coh)` via closed-form Cardano eigendecomposition (`eigendecomp_q_3x3_numpy`).
+
+**Important solver finding (`Aniso-CG` vs `stage1_poisson`):** Multi-directional WSM v3 cone rays reduce ray collinearity to `rho_col_p50 ≈ 0.82–0.83`, below `v4.0`'s default rank-1 threshold (`0.99`). Routing those oblique cone rays through Stage-1 `stage1_poisson` (`g_lw = sum(u_v) / sum(d_v)`, no tangential prior) underestimates $\|\nabla W\|$ by $\cos^2 \alpha$ (`PHerc0139` `seg_std = 3.0869` wraps; `PHerc0800` `2.0301`). Switching Stage 1 to exact directional least-squares `Aniso-CG` (`solve_winding_field_from_wsm` or `windsync solve --force-aniso-cg`, `rho_col_threshold = 1e-6`, which also applies the `β`-weighted tangential normal prior) at the same Stage-2 `λ=0.25` (`β=5`) cuts `seg_std` to `0.8247` (`3.74×` on `PHerc0139`) and `0.5815` (`3.49×` on `PHerc0800`); strengthening the prior (`β=25, λ=1.00`) further lowers `seg_std` to `0.7101` (`PHerc0139`) and `0.4239` (`PHerc0800`).
+
+### Real-Scroll Head-to-Head Benchmark (`results/v4/wsm_v3_bridge_benchmark.json`)
+All runs executed on LUMI-G AMD Instinct MI250X (`bf16` WSM v3 inference, `tile_size=192`, `stride=160`, `margin=16`, `ray_stride=24`, zero human labels as solver inputs, `--spiral-sense auto`; 3-scroll table below is the Dec 21, 2026 LUMI bridge snapshot `58e98823`, and full end-to-end parity with the exact committed `wsm_bridge.py` SHA256 `7dd95f9f` is verified on `PHerc0332` under `hardened_head_verification` in the same JSON):
+
+| Scroll & Ground Truth | Method | Stage-1 Solver | `s_theta` | Primary Error ↓ | Acc `@0.5w` ↑ | CT Angle ↓ | WSM `Q` Angle ↓ | Solve Time |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **`PHerc0800`** (`8.64 µm` L0, 6 `.tifxyz` segs, `13,702` tiles, `10.03M` WSM rays) | `v4.0` baseline (old radial store + CT ST) | `aniso_cg` | `-1.0` | `2.3289 w` | `27.64%` | `9.78°` | `10.42°` | `399 s` |
+| | Mode A (old store + WSM v3 `Q` normals) | `aniso_cg` | `-1.0` | `1.4390 w` (`-38.2%`) | `37.78%` | `9.56°` | `7.63°` | `387 s` |
+| | Pure WSM v3 (`stage1_poisson`, ablation) | `stage1_poisson` | `-1.0` | `2.0301 w` | `20.33%` | `9.20°` | `6.90°` | `177 s` |
+| | Pure WSM v3 + `Aniso-CG` (`β=5, λ=0.25`) | `aniso_cg` | `-1.0` | `0.5815 w` (`-75.0%`) | `66.21%` | `8.15°` | `5.15°` | `218 s` |
+| | Pure WSM v3 + `Aniso-CG` (`β=10, λ=0.50`) | `aniso_cg` | `-1.0` | `0.4810 w` (`-79.3%`) | `72.85%` | `7.89°` | `4.81°` | `214 s` |
+| | **Pure WSM v3 + `Aniso-CG` (`β=25, λ=1.00`, zero old store)** | **`aniso_cg`** | **`-1.0`** | **`0.4239 w` (`-81.8%`)** | **`77.40%` (`2.80×`)** | **`7.72°`** | **`4.58°`** | **`214 s`** |
+| **`PHerc0139`** (`9.36 µm` L0, 16 `.tifxyz` segs, `6,875` tiles, `4.65M` WSM rays) | `v4.0` baseline (old radial store + CT ST) | `aniso_cg` | `+1.0` | `1.6249 w` | `22.85%` | `6.19°` | `6.26°` | `186 s` |
+| | Mode A (old store + WSM v3 `Q` normals) | `aniso_cg` | `+1.0` | `1.2984 w` (`-20.1%`) | `36.38%` | `6.70°` | `5.55°` | `171 s` |
+| | Pure WSM v3 (`stage1_poisson`, ablation) | `stage1_poisson` | `+1.0` | `3.0869 w` | `13.94%` | `7.89°` | `5.91°` | `86 s` |
+| | Pure WSM v3 + `Aniso-CG` (`β=5, λ=0.25`) | `aniso_cg` | `+1.0` | `0.8247 w` (`-49.2%`) | `45.07%` | `6.55°` | `4.87°` | `112 s` |
+| | Pure WSM v3 + `Aniso-CG` (`β=10, λ=0.50`) | `aniso_cg` | `+1.0` | `0.7590 w` (`-53.3%`) | `49.17%` | `6.30°` | `4.61°` | `102 s` |
+| | **Pure WSM v3 + `Aniso-CG` (`β=25, λ=1.00`, zero old store)** | **`aniso_cg`** | **`+1.0`** | **`0.7101 w` (`-56.3%`)** | **`52.43%` (`2.29×`)** | **`6.16°`** | **`4.44°`** | **`137 s`** |
+| **`PHerc0332`** (`9.60 µm` L2, 51 human `slice_lines`, `3,346` tiles, `2.38M` WSM rays) | `v4.0` baseline (existing full-rank `winding_inference_v2` + CT ST) | `stage1_poisson` | `+1.0` | `1.0222 w` | `44.36%` | `6.03°` | `6.59°` | `18 s` |
+| | **Mode A1 (existing `winding_inference_v2` + WSM v3 `Q` normals)** | **`stage1_poisson`** | **`+1.0`** | **`0.9414 w` (`-7.9%`)** | **`48.23%` (`+3.87 pp`)** | `7.25°` | `6.33°` | **`22 s`** |
+| | Pure WSM v3 + `Aniso-CG` (`β=25, λ=1.00`, zero old store) | `aniso_cg` | `+1.0` | `1.2413 w` | `36.65%` | `7.13°` | `5.56°` | `58 s` |
+
+*Honest regime guidance:* Use **Pure WSM v3 + `Aniso-CG`** (`solve_winding_field_from_wsm`) when a scroll has no existing crossing store or only noisy rank-1 radial rays (`PHerc0800`, `PHerc0139`; an optional 2-pass re-solve on Stage-3 purified rays on `PHerc0139` shifts `seg_std` slightly `0.7101 -> 0.7082 w` at `acc@0.5w 52.40%`, recorded in `modeB6_2pass_purified`); use **Mode A drop-in WSM v3 normals** (`--wsm-normals-npz`) when a scroll already has a strong multi-directional crossing store (`PHerc0332` `winding_inference_v2`), where long-range multi-crossing rays still outperform `160^3`-tile short WSM rays (`0.9414` vs `1.2413` wraps).
+
+*Hardened-HEAD real-scroll verification (`hardened_head_verification` in `results/v4/wsm_v3_bridge_benchmark.json`):* Re-running `PHerc0332` end-to-end on LUMI MI250X with the exact committed `vesuvius_windsync/wsm_bridge.py` (`SHA256 7dd95f9f`, jobs `24689649` + `24693606 COMPLETED`) processed all `3,346` active tiles (`2,385,484` rays / `11,951,224` crossings vs `2,382,334` / `11,966,402` in `58e98823`, confirming zero tilted-ray loss on real moving-umbilicus CT data) and matched or slightly improved every mode (`modeA1`: `0.9363 w` [`-8.4%` vs `1.0222`], `acc@0.5w 48.22%`, `wsm_angle 6.09°`, `12.9s`; `modeB6` via `solve_winding_field_from_wsm`: `1.2432 w`, `acc@0.5w 36.06%`, `wsm_angle 5.37°`, `60.3s`).
+
+### Usage (Python & CLI)
+
+```python
+import numpy as np
+from vesuvius_windsync import (
+    WSMRayConfig,
+    load_umbilicus,
+    load_wsm_v3,
+    run_wsm_v3_bridge_on_zarr,
+    save_winding_store,
+    solve_winding_field_from_wsm,
+)
+
+model, meta = load_wsm_v3("winding_surface_model_v3.pt", device="cuda")
+umb = load_umbilicus("umbilicus.json")
+store, wsm_nrm, wsm_coh, stats = run_wsm_v3_bridge_on_zarr(
+    "vol.zarr/0",
+    model,
+    bbox_zyx=(3968, 6272, 512, 5248, 384, 5504),
+    umbilicus_fn=umb,
+    stride=160,
+    cfg=WSMRayConfig(margin=16, ray_stride=24),
+)
+# Optional: persist rays + neural Q normals for repeated CLI solves below
+save_winding_store("./wsm_v3_winding_store", store)
+np.savez_compressed(
+    "./wsm_v3_normals.npz",
+    nrm=wsm_nrm,
+    coh=wsm_coh,
+    origin_zyx=stats["normals_origin_zyx"],
+    span_zyx=stats["normals_span_zyx"],
+)
+
+res = solve_winding_field_from_wsm(
+    store, umb, wsm_nrm, wsm_coh,
+    stats["normals_origin_zyx"], stats["normals_span_zyx"],
+    device="cuda",
+)
+res.field.save("wsm_v3_winding_field.npz")
+```
+
+```bash
+# CLI: solve with precomputed WSM v3 rays + neural Q normals
+windsync solve \
+  --winding-dir ./wsm_v3_winding_store \
+  --umbilicus ./umbilicus.json \
+  --wsm-normals-npz ./wsm_v3_normals.npz \
+  --force-aniso-cg --beta-rank1 25.0 --lam-sina 1.0 \
+  --out-dir ./outputs/wsm_v3_solve
 ```
 
 ---

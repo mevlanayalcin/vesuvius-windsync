@@ -25,6 +25,7 @@ from vesuvius_windsync.viz import (
     plot_same_windings_and_residuals,
     plot_winding_field_slices,
 )
+from vesuvius_windsync.wsm_bridge import load_wsm_normals_npz
 from vesuvius_windsync.zarr_export import export_vc3d_ome_zarr
 
 
@@ -58,6 +59,8 @@ def main(argv: list[str] | None = None) -> int:
     p_solve.add_argument("--lam-sina", type=float, default=0.25, help="SINA (scale-invariant sheet-normal alignment) weight for v4.0 refinement (default: 0.25).")
     p_solve.add_argument("--beta-rank1", type=float, default=5.0, help="Aniso-CG tangential prior weight for rank-1 radial-only ray bundles (default: 5.0).")
     p_solve.add_argument("--st-cache", default=None, help="Optional .npz cache path for CT structure tensors.")
+    p_solve.add_argument("--wsm-normals-npz", default=None, help="Optional WSM v3 bridge .npz (nrm/coh/origin_zyx/span_zyx) consumed instead of computing CT structure tensors.")
+    p_solve.add_argument("--force-aniso-cg", action="store_true", help="Force Stage-1 Aniso-CG (exact directional least squares) even when ray collinearity rho_col <= 0.99 (recommended for WSM v3 multi-directional ray stores).")
     p_solve.add_argument("--device", default="auto", help="Torch device for v4.0 CT guidance ('auto', 'cpu', 'cuda', 'cuda:N').")
 
     p_zarr = sub.add_parser("export-zarr", help="Export a WindingField NPZ as a VC3D-streamable OME-Zarr v2 pyramid (levels 0..5).")
@@ -129,16 +132,39 @@ def main(argv: list[str] | None = None) -> int:
             print(text)
         return 0
 
+    if args.wsm_normals_npz and (args.ct_zarr or args.st_cache):
+        raise SystemExit("--wsm-normals-npz cannot be combined with --ct-zarr or --st-cache")
+    if args.force_aniso_cg and not (args.wsm_normals_npz or args.ct_zarr):
+        raise SystemExit("--force-aniso-cg requires --wsm-normals-npz or --ct-zarr")
+
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
     cfg = FieldConfig(s_theta=args.spiral_sense, num_threads=args.num_threads)
 
     store = load_winding_store(args.winding_dir, verify=not args.no_verify, max_shards=args.max_shards)
     umb = load_umbilicus(args.umbilicus)
-    if args.ct_zarr:
+    if args.wsm_normals_npz:
+        wsm = load_wsm_normals_npz(args.wsm_normals_npz)
+        res = solve_winding_field_v4(
+            store,
+            umb,
+            st_nrm=wsm["nrm"],
+            st_coh=wsm["coh"],
+            st_origin_zyx=wsm["origin_zyx"],
+            st_span_zyx=wsm["span_zyx"],
+            cfg=cfg,
+            v4_cfg=AnisoV4Config(
+                lam_sina=args.lam_sina,
+                beta_rank1=args.beta_rank1,
+                rho_col_threshold=1e-6 if args.force_aniso_cg else 0.99,
+                device=args.device,
+            ),
+        )
+    elif args.ct_zarr:
         v4_cfg = AnisoV4Config(
             lam_sina=args.lam_sina,
             beta_rank1=args.beta_rank1,
+            rho_col_threshold=1e-6 if args.force_aniso_cg else 0.99,
             device=args.device,
             st_cache_path=args.st_cache,
         )

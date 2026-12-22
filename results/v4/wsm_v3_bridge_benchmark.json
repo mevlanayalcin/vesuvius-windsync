@@ -1,0 +1,414 @@
+{
+  "wsm_checkpoint": {
+    "repo": "scrollprize/winding_surface_model_v3",
+    "file": "winding_surface_model_v3.pt",
+    "bytes": 1180923329,
+    "sha256": "f4a8747c12cf499ead3cb25ece58ee812b20f88eb102768046b8b601c720e0d9",
+    "step": 29000,
+    "ema_tensors_loaded": 324,
+    "architecture": "Atlas v14 pure-PyTorch (band_p, 5-ch traceless Q, phi_192)"
+  },
+  "provenance": {
+    "cluster": "LUMI-G (project_465003856)",
+    "date_utc": "2026-12-21",
+    "benchmark_scope": "Historical 3-scroll MI250X measurements executed on 2026-12-21 using the initial LUMI bridge snapshot (SHA256 58e988235297fdfb025c23caf17cb4456c504483f8ffeda2c7dda6ac14106046), plus a full end-to-end PHerc0332 MI250X re-verification executed on 2026-12-22 using the exact committed wsm_bridge.py (SHA256 7dd95f9f59aa19788050c7508b07c1f4e63526d37b9ae96b2d8d6af5a818d763; jobs 24689649 + 24693606 COMPLETED) recorded under hardened_head_verification.",
+    "baseline_timing_slurm_jobs": ["24633851", "24633895"],
+    "timeout_coverage": {
+      "24658376": "All 8/8 GPU workers completed inference (6,875 tiles), merge completed (4,652,562 rays / 24,262,925 crossings), and baseline_v4_staged, modeA_old_rays_wsm_nrm, modeB1_pure_wsm_v3_sina025, and modeB2_pure_wsm_v3_sina000 completed and logged before Slurm cancelled the job at 00:45:02 wall-time; subsequent Aniso-CG and hybrid modes ran to COMPLETED in jobs 24659613 and 24659916.",
+      "24662060": "All four reported PHerc0800 Aniso-CG modes (B3, B4, B6, C1) completed and logged full metrics before Slurm cancelled the job at 00:25:19 wall-time.",
+      "24689649": "Hardened-HEAD PHerc0332 8-GPU inference: all 8/8 MI250X workers completed all 6,720 tiles (3,346 active, 3,374 skipped; 2,385,484 rays / 11,951,224 crossings) and wrote all 8 rank_0..rank_7 shard directories (rank 7 finished at 1474.78s) before Slurm cancelled at 00:25:19 during merge; shard merge (verify=True) and all 6 evaluation modes then ran cleanly to COMPLETED (0:0, 00:05:20) in job 24693606."
+    }
+  },
+  "hardware": "LUMI-G AMD Instinct MI250X (ROCm 6.2.4, PyTorch 2.7.1, bf16 inference)",
+  "tiling": {
+    "tile_size": 192,
+    "stride": 160,
+    "margin": 16,
+    "ray_stride": 24,
+    "band_thresh": 0.35,
+    "min_fg_frac": 0.02
+  },
+  "scrolls": {
+    "PHerc0800": {
+      "ct_source": "vol.zarr/0 (8.64 um L0)",
+      "chirality_expected": -1.0,
+      "eval_ground_truth": "6 public .tifxyz reference segments, z_band=[10752, 12800]",
+      "slurm_jobs": {
+        "inference_8gpu": "24659615",
+        "aniso_eval_1gpu": "24662060"
+      },
+      "wsm_tiles_used": 13702,
+      "wsm_rays": 10033959,
+      "wsm_crossings": 52832447,
+      "modes": {
+        "baseline_v4_staged": {
+          "s_theta": -1.0,
+          "rank1_gate": "aniso_cg",
+          "rho_col_p50": 0.99985,
+          "solve_s": 398.57,
+          "solve_s_source": "v4_head_equiv MI250X production rerun",
+          "seg_std": 2.3289,
+          "seg_acc05": 0.2764,
+          "ct_angle_med_deg": 9.78,
+          "wsm_angle_med_deg": 10.42
+        },
+        "modeA_old_rays_wsm_nrm": {
+          "s_theta": -1.0,
+          "rank1_gate": "aniso_cg",
+          "rho_col_p50": 0.99985,
+          "solve_s": 386.57,
+          "seg_std": 1.439,
+          "seg_acc05": 0.3778,
+          "ct_angle_med_deg": 9.56,
+          "wsm_angle_med_deg": 7.63
+        },
+        "modeB1_pure_wsm_stage1_poisson": {
+          "s_theta": -1.0,
+          "rank1_gate": "stage1_poisson",
+          "rho_col_p50": 0.82525,
+          "solve_s": 177.45,
+          "seg_std": 2.0301,
+          "seg_acc05": 0.2033,
+          "ct_angle_med_deg": 9.2,
+          "wsm_angle_med_deg": 6.9
+        },
+        "modeB3_pure_wsm_aniso_cg_b5_s025": {
+          "s_theta": -1.0,
+          "rank1_gate": "aniso_cg",
+          "rho_col_p50": 0.82525,
+          "solve_s": 218.33,
+          "seg_std": 0.5815,
+          "seg_acc05": 0.6621,
+          "ct_angle_med_deg": 8.15,
+          "wsm_angle_med_deg": 5.15
+        },
+        "modeB4_pure_wsm_aniso_cg_b10_s050": {
+          "s_theta": -1.0,
+          "rank1_gate": "aniso_cg",
+          "rho_col_p50": 0.82525,
+          "solve_s": 213.65,
+          "seg_std": 0.481,
+          "seg_acc05": 0.7285,
+          "ct_angle_med_deg": 7.89,
+          "wsm_angle_med_deg": 4.81
+        },
+        "modeB6_pure_wsm_aniso_cg_b25_s100": {
+          "s_theta": -1.0,
+          "rank1_gate": "aniso_cg",
+          "rho_col_p50": 0.82525,
+          "solve_s": 214.12,
+          "seg_std": 0.4239,
+          "seg_acc05": 0.774,
+          "ct_angle_med_deg": 7.72,
+          "wsm_angle_med_deg": 4.58
+        },
+        "modeC1_hybrid_aniso_cg_b10_s050": {
+          "s_theta": -1.0,
+          "rank1_gate": "aniso_cg",
+          "rho_col_p50": 0.89453,
+          "solve_s": 695.61,
+          "seg_std": 1.0666,
+          "seg_acc05": 0.4675,
+          "ct_angle_med_deg": 8.13,
+          "wsm_angle_med_deg": 5.76
+        }
+      }
+    },
+    "PHerc0139": {
+      "ct_source": "vol.zarr/0 (9.36 um L0)",
+      "chirality_expected": 1.0,
+      "eval_ground_truth": "16 public .tifxyz reference segments, z_band=[4096, 6144]",
+      "slurm_jobs": {
+        "inference_8gpu": "24658376",
+        "ablation_round1_1gpu": "24659613",
+        "ablation_round2_1gpu": "24659916"
+      },
+      "wsm_tiles_used": 6875,
+      "wsm_rays": 4652562,
+      "wsm_crossings": 24262925,
+      "modes": {
+        "baseline_v4_staged": {
+          "s_theta": 1.0,
+          "rank1_gate": "aniso_cg",
+          "rho_col_p50": 0.99976,
+          "solve_s": 185.82,
+          "solve_s_source": "v4_head_equiv MI250X production rerun",
+          "seg_std": 1.6249,
+          "seg_acc05": 0.2285,
+          "ct_angle_med_deg": 6.19,
+          "wsm_angle_med_deg": 6.26
+        },
+        "modeA_old_rays_wsm_nrm": {
+          "s_theta": 1.0,
+          "rank1_gate": "aniso_cg",
+          "rho_col_p50": 0.99976,
+          "solve_s": 171.15,
+          "seg_std": 1.2984,
+          "seg_acc05": 0.3638,
+          "ct_angle_med_deg": 6.7,
+          "wsm_angle_med_deg": 5.55
+        },
+        "modeA2_old_rays_wsm_nrm_b10_s050": {
+          "s_theta": 1.0,
+          "rank1_gate": "aniso_cg",
+          "rho_col_p50": 0.99976,
+          "solve_s": 163.64,
+          "seg_std": 1.2335,
+          "seg_acc05": 0.3947,
+          "ct_angle_med_deg": 6.34,
+          "wsm_angle_med_deg": 5.12
+        },
+        "modeB1_pure_wsm_stage1_poisson": {
+          "s_theta": 1.0,
+          "rank1_gate": "stage1_poisson",
+          "rho_col_p50": 0.83282,
+          "solve_s": 86.33,
+          "seg_std": 3.0869,
+          "seg_acc05": 0.1394,
+          "ct_angle_med_deg": 7.89,
+          "wsm_angle_med_deg": 5.91
+        },
+        "modeB3_pure_wsm_aniso_cg_b5_s025": {
+          "s_theta": 1.0,
+          "rank1_gate": "aniso_cg",
+          "rho_col_p50": 0.83282,
+          "solve_s": 111.88,
+          "seg_std": 0.8247,
+          "seg_acc05": 0.4507,
+          "ct_angle_med_deg": 6.55,
+          "wsm_angle_med_deg": 4.87
+        },
+        "modeB4_pure_wsm_aniso_cg_b10_s050": {
+          "s_theta": 1.0,
+          "rank1_gate": "aniso_cg",
+          "rho_col_p50": 0.83282,
+          "solve_s": 101.92,
+          "seg_std": 0.759,
+          "seg_acc05": 0.4917,
+          "ct_angle_med_deg": 6.3,
+          "wsm_angle_med_deg": 4.61
+        },
+        "modeB5_pure_wsm_aniso_cg_b15_s075": {
+          "s_theta": 1.0,
+          "rank1_gate": "aniso_cg",
+          "rho_col_p50": 0.83282,
+          "solve_s": 136.96,
+          "seg_std": 0.7277,
+          "seg_acc05": 0.5125,
+          "ct_angle_med_deg": 6.21,
+          "wsm_angle_med_deg": 4.5
+        },
+        "modeB6_pure_wsm_aniso_cg_b25_s100": {
+          "s_theta": 1.0,
+          "rank1_gate": "aniso_cg",
+          "rho_col_p50": 0.83282,
+          "solve_s": 137.45,
+          "seg_std": 0.7101,
+          "seg_acc05": 0.5243,
+          "ct_angle_med_deg": 6.16,
+          "wsm_angle_med_deg": 4.44
+        },
+        "modeB6_2pass_purified": {
+          "s_theta": 1.0,
+          "rank1_gate": "aniso_cg",
+          "rho_col_p50": 0.83282,
+          "solve_s": 107.5,
+          "seg_std": 0.7082,
+          "seg_acc05": 0.524,
+          "ct_angle_med_deg": 6.16,
+          "wsm_angle_med_deg": 4.44
+        },
+        "modeC1_hybrid_aniso_cg_b10_s050": {
+          "s_theta": 1.0,
+          "rank1_gate": "aniso_cg",
+          "rho_col_p50": 0.95039,
+          "solve_s": 254.86,
+          "seg_std": 0.9696,
+          "seg_acc05": 0.451,
+          "ct_angle_med_deg": 6.35,
+          "wsm_angle_med_deg": 5.02
+        }
+      }
+    },
+    "PHerc0332": {
+      "ct_source": "ct_96um_z1792_4608.zarr/2 (9.60 um L2)",
+      "chirality_expected": 1.0,
+      "eval_ground_truth": "51 human-traced slice_lines polylines in z=[1800, 4500]",
+      "slurm_jobs": {
+        "inference_8gpu": "24659614",
+        "aniso_eval_1gpu": "24660626"
+      },
+      "wsm_tiles_used": 3346,
+      "wsm_rays": 2382334,
+      "wsm_crossings": 11966402,
+      "modes": {
+        "baseline_v4_staged": {
+          "s_theta": 1.0,
+          "rank1_gate": "stage1_poisson",
+          "rho_col_p50": 0.97491,
+          "solve_s": 17.84,
+          "solve_s_source": "v4_head_equiv MI250X production rerun",
+          "slice_med_std": 1.0222,
+          "slice_mean_std": 1.0552,
+          "slice_acc05": 0.4436,
+          "slice_med_p5p95": 3.4312,
+          "ct_angle_med_deg": 6.03,
+          "wsm_angle_med_deg": 6.59
+        },
+        "modeA1_old_rays_wsm_nrm": {
+          "s_theta": 1.0,
+          "rank1_gate": "stage1_poisson",
+          "rho_col_p50": 0.97491,
+          "solve_s": 22.2,
+          "slice_med_std": 0.9414,
+          "slice_mean_std": 0.9709,
+          "slice_acc05": 0.4823,
+          "slice_med_p5p95": 3.1969,
+          "ct_angle_med_deg": 7.25,
+          "wsm_angle_med_deg": 6.33
+        },
+        "modeB3_pure_wsm_aniso_cg_b5_s025": {
+          "s_theta": 1.0,
+          "rank1_gate": "aniso_cg",
+          "rho_col_p50": 0.82191,
+          "solve_s": 58.77,
+          "slice_med_std": 1.3974,
+          "slice_mean_std": 1.3758,
+          "slice_acc05": 0.3171,
+          "slice_med_p5p95": 4.6766,
+          "ct_angle_med_deg": 7.41,
+          "wsm_angle_med_deg": 5.79
+        },
+        "modeB4_pure_wsm_aniso_cg_b10_s050": {
+          "s_theta": 1.0,
+          "rank1_gate": "aniso_cg",
+          "rho_col_p50": 0.82191,
+          "solve_s": 57.68,
+          "slice_med_std": 1.3315,
+          "slice_mean_std": 1.3042,
+          "slice_acc05": 0.3398,
+          "slice_med_p5p95": 4.3863,
+          "ct_angle_med_deg": 7.21,
+          "wsm_angle_med_deg": 5.62
+        },
+        "modeB6_pure_wsm_aniso_cg_b25_s100": {
+          "s_theta": 1.0,
+          "rank1_gate": "aniso_cg",
+          "rho_col_p50": 0.82191,
+          "solve_s": 57.93,
+          "slice_med_std": 1.2413,
+          "slice_mean_std": 1.2252,
+          "slice_acc05": 0.3665,
+          "slice_med_p5p95": 4.0354,
+          "ct_angle_med_deg": 7.13,
+          "wsm_angle_med_deg": 5.56
+        },
+        "modeC1_hybrid_aniso_cg_b10_s050": {
+          "s_theta": 1.0,
+          "rank1_gate": "aniso_cg",
+          "rho_col_p50": 0.83281,
+          "solve_s": 59.97,
+          "slice_med_std": 1.2681,
+          "slice_mean_std": 1.2491,
+          "slice_acc05": 0.3519,
+          "slice_med_p5p95": 4.2045,
+          "ct_angle_med_deg": 7.15,
+          "wsm_angle_med_deg": 5.58
+        }
+      }
+    }
+  },
+  "hardened_head_verification": {
+    "date_utc": "2026-12-22",
+    "scroll": "PHerc0332",
+    "wsm_bridge_sha256": "7dd95f9f59aa19788050c7508b07c1f4e63526d37b9ae96b2d8d6af5a818d763",
+    "slurm_jobs": {
+      "inference_8gpu": "24689649",
+      "merge_and_aniso_eval_1gpu": "24693606"
+    },
+    "eval_job_state": "COMPLETED",
+    "eval_job_elapsed": "00:05:20",
+    "wsm_tiles_used": 3346,
+    "wsm_tiles_skipped": 3374,
+    "wsm_rays": 2385484,
+    "wsm_crossings": 11951224,
+    "merge_s": 31.62,
+    "modes": {
+      "baseline_v4_staged": {
+        "s_theta": 1.0,
+        "n_lines": 51,
+        "slice_med_std": 1.0222,
+        "slice_mean_std": 1.0552,
+        "slice_acc05": 0.4436,
+        "slice_med_p5p95": 3.4312,
+        "ct_angle_med_deg": 6.03,
+        "wsm_angle_med_deg": 6.32
+      },
+      "modeA1_old_rays_wsm_nrm": {
+        "s_theta": 1.0,
+        "rank1_gate": "stage1_poisson",
+        "rho_col_p50": 0.97491,
+        "solve_s": 12.9,
+        "n_lines": 51,
+        "slice_med_std": 0.9363,
+        "slice_mean_std": 0.9714,
+        "slice_acc05": 0.4822,
+        "slice_med_p5p95": 3.2011,
+        "ct_angle_med_deg": 7.24,
+        "wsm_angle_med_deg": 6.09
+      },
+      "modeB3_pure_wsm_aniso_cg_b5_s025": {
+        "s_theta": 1.0,
+        "rank1_gate": "aniso_cg",
+        "rho_col_p50": 0.82261,
+        "solve_s": 63.87,
+        "n_lines": 51,
+        "slice_med_std": 1.402,
+        "slice_mean_std": 1.3864,
+        "slice_acc05": 0.3156,
+        "slice_med_p5p95": 4.734,
+        "ct_angle_med_deg": 7.4,
+        "wsm_angle_med_deg": 5.63
+      },
+      "modeB4_pure_wsm_aniso_cg_b10_s050": {
+        "s_theta": 1.0,
+        "rank1_gate": "aniso_cg",
+        "rho_col_p50": 0.82261,
+        "solve_s": 64.48,
+        "n_lines": 51,
+        "slice_med_std": 1.3358,
+        "slice_mean_std": 1.314,
+        "slice_acc05": 0.3378,
+        "slice_med_p5p95": 4.4186,
+        "ct_angle_med_deg": 7.18,
+        "wsm_angle_med_deg": 5.43
+      },
+      "modeB6_pure_wsm_aniso_cg_b25_s100": {
+        "s_theta": 1.0,
+        "rank1_gate": "aniso_cg",
+        "rho_col_p50": 0.82261,
+        "solve_s": 60.34,
+        "n_lines": 51,
+        "slice_med_std": 1.2432,
+        "slice_mean_std": 1.2362,
+        "slice_acc05": 0.3606,
+        "slice_med_p5p95": 4.0782,
+        "ct_angle_med_deg": 7.1,
+        "wsm_angle_med_deg": 5.37
+      },
+      "modeC1_hybrid_aniso_cg_b10_s050": {
+        "s_theta": 1.0,
+        "rank1_gate": "aniso_cg",
+        "rho_col_p50": 0.83338,
+        "solve_s": 63.04,
+        "n_lines": 51,
+        "slice_med_std": 1.2781,
+        "slice_mean_std": 1.263,
+        "slice_acc05": 0.3516,
+        "slice_med_p5p95": 4.2444,
+        "ct_angle_med_deg": 7.13,
+        "wsm_angle_med_deg": 5.39
+      }
+    }
+  }
+}
