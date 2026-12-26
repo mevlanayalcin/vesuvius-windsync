@@ -63,6 +63,13 @@ def main(argv: list[str] | None = None) -> int:
     p_solve.add_argument("--force-aniso-cg", action="store_true", help="Force Stage-1 Aniso-CG (exact directional least squares) even when ray collinearity rho_col <= 0.99 (recommended for WSM v3 multi-directional ray stores).")
     p_solve.add_argument("--device", default="auto", help="Torch device for v4.0 CT guidance ('auto', 'cpu', 'cuda', 'cuda:N').")
 
+    p_import = sub.add_parser("import-fused", help="Convert a fused WSM Zarr selection into a WindingField NPZ for export, queries or spiral fitting.")
+    p_import.add_argument("--fused-zarr", required=True, help="Group produced by stream_fused_to_zarr.")
+    p_import.add_argument("--out-field", required=True, type=Path, help="Output field .npz path.")
+    p_import.add_argument("--crop", nargs=6, type=int, metavar=("Z0", "Z1", "Y0", "Y1", "X0", "X1"),
+                          help="Half-open array index bounds before subsampling (default loads the full grid into memory).")
+    p_import.add_argument("--stride", type=int, default=1, help="Keep every Nth vertex on each axis without averaging.")
+
     p_zarr = sub.add_parser("export-zarr", help="Export a WindingField NPZ as a VC3D-streamable OME-Zarr v2 pyramid (levels 0..5).")
     p_zarr.add_argument("--field", required=True, help="Path to winding_field.npz.")
     p_zarr.add_argument("--umbilicus", required=True, help="Path to umbilicus.json.")
@@ -84,6 +91,19 @@ def main(argv: list[str] | None = None) -> int:
     p_query.add_argument("--out-json", default=None, help="Optional output JSON path.")
 
     args = ap.parse_args(argv)
+
+    if args.cmd == "import-fused":
+        if args.out_field.suffix != ".npz":
+            p_import.error("--out-field must end in .npz")
+        try:
+            field = WindingField.from_fused_zarr(args.fused_zarr, crop=args.crop, stride=args.stride)
+        except (ValueError, KeyError, ImportError) as exc:
+            p_import.error(str(exc))
+        field.save(args.out_field)
+        print(json.dumps({"field": str(args.out_field), "shape_zyx": field.w_tilde.shape,
+                          "origin_zyx": field.origin_zyx.tolist(), "span_zyx": field.span_zyx.tolist(),
+                          "s_theta": field.s_theta}, allow_nan=False))
+        return 0
 
     if args.cmd == "export-zarr":
         field = WindingField.load(args.field)
@@ -153,6 +173,7 @@ def main(argv: list[str] | None = None) -> int:
             st_origin_zyx=wsm["origin_zyx"],
             st_span_zyx=wsm["span_zyx"],
             cfg=cfg,
+            force_aniso_cg=args.force_aniso_cg,
             v4_cfg=AnisoV4Config(
                 lam_sina=args.lam_sina,
                 beta_rank1=args.beta_rank1,
@@ -172,6 +193,7 @@ def main(argv: list[str] | None = None) -> int:
             store,
             umb,
             ct_zarr_path=args.ct_zarr,
+            force_aniso_cg=args.force_aniso_cg,
             ct_scale_from_l0=args.ct_scale,
             downsample_factor=args.ct_downsample,
             cfg=cfg,

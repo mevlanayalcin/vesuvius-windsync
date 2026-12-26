@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from itertools import product
 from pathlib import Path
 from typing import Any
 
@@ -60,6 +61,23 @@ class WindingFieldSupervision:
         self.span_zyx = torch.as_tensor(raw["span_zyx"], dtype=torch.float32, device=self.device)
         self.w_tilde = torch.from_numpy(np.asarray(raw["w_tilde"], dtype=np.float32))[None, None, ...].to(self.device)
         self.umb_zs, self.umb_yxs = _load_umbilicus_table(umbilicus_path, self.device)
+        self._fused_last = None
+        self._rng_gen = torch.Generator(device=self.device).manual_seed(seed)
+
+        if raw["metadata"].get("source") == "wsm_fused_zarr":
+            # The fused grid supplies support but no ray residuals. Build only
+            # eligible points in z-major order, preserving the half-open window.
+            valid = np.isfinite(raw["w_tilde"])
+            self._fused_last = torch.tensor(valid.shape, device=self.device) - 1
+            self._corners = torch.tensor(list(product((0, 1), repeat=3)), device=self.device)
+            step = raw["span_zyx"] / np.maximum(np.array(valid.shape) - 1, 1)
+            if self.z_range is not None:
+                z = raw["origin_zyx"][0] + np.arange(valid.shape[0]) * step[0]
+                valid[(z < self.z_range[0]) | (z >= self.z_range[1])] = False
+            pts = raw["origin_zyx"] + np.argwhere(valid) * step
+            self.valid_points = torch.as_tensor(pts, dtype=torch.float32, device=self.device)
+            self._valid_z = self.valid_points[:, 0].contiguous()
+            return
 
         # Precompute low-defect, z-eligible sampling coordinates sorted by Z for fast local/global windows
         nz, ny, nx = raw["w_tilde"].shape
@@ -72,12 +90,16 @@ class WindingFieldSupervision:
         pts = np.stack([zg, yg, xg], axis=-1).reshape(-1, 3)
 
         res_def = raw["residual_defect"]
-        co = raw["coarse_origin_zyx"]
-        ch = float(raw["coarse_spacing"])
-        ci = np.clip(np.round((pts[:, 0] - co[0]) / ch).astype(int), 0, res_def.shape[0] - 1)
-        cj = np.clip(np.round((pts[:, 1] - co[1]) / ch).astype(int), 0, res_def.shape[1] - 1)
-        ck = np.clip(np.round((pts[:, 2] - co[2]) / ch).astype(int), 0, res_def.shape[2] - 1)
-        pt_def = res_def[ci, cj, ck]
+        spacing = raw["metadata"].get("defect_spacing_zyx")
+        indices = []
+        for axis, coords in enumerate((za, ya, xa)):
+            if spacing is not None:
+                # Aniso-CG and purification use half-open cells on each axis.
+                bins = np.floor((coords - o[axis]) / spacing[axis])
+            else:
+                bins = np.round((coords - raw["coarse_origin_zyx"][axis]) / raw["coarse_spacing"])
+            indices.append(np.clip(bins.astype(int), 0, res_def.shape[axis] - 1))
+        pt_def = res_def[np.ix_(*indices)].ravel()
         finite_def = pt_def[np.isfinite(pt_def)]
         thresh = float(np.quantile(finite_def, max_defect_quantile)) if len(finite_def) else np.inf
         mask = np.isfinite(raw["w_tilde"].ravel()) & np.isfinite(pt_def) & (pt_def <= thresh)
@@ -85,16 +107,31 @@ class WindingFieldSupervision:
             mask &= (pts[:, 0] >= float(z_range[0])) & (pts[:, 0] < float(z_range[1]))
 
         valid_pts = pts[mask]
-        if not len(valid_pts):
+        if not len(valid_pts) and spacing is None:
             valid_pts = pts[np.isfinite(raw["w_tilde"].ravel())]
         if len(valid_pts):
             order = np.argsort(valid_pts[:, 0], kind="mergesort")
             valid_pts = valid_pts[order]
         self.valid_points = torch.from_numpy(valid_pts.astype(np.float32)).to(self.device)
         self._valid_z = self.valid_points[:, 0].contiguous()
-        self._rng_gen = torch.Generator(device=self.device).manual_seed(seed)
 
     def _sample_w_tilde(self, pts_zyx: torch.Tensor) -> torch.Tensor:
+        if self._fused_last is not None:
+            # Work in native coordinates. Normalized float32 grid_sample
+            # coordinates can leak across a hole even at an exact vertex.
+            last = self._fused_last
+            delta = pts_zyx - self.origin_zyx
+            inside = ((delta >= 0) & (delta <= self.span_zyx)).all(dim=1)
+            idx = delta * last / self.span_zyx.clamp(min=1e-6)
+            idx = torch.where(inside[:, None], idx, 0.)
+            lo = idx.floor().long()
+            frac = idx - lo
+            vertices = torch.minimum(lo[:, None] + self._corners, last)
+            w = torch.where(self._corners.bool(), frac[:, None], 1 - frac[:, None]).prod(dim=-1)
+            z, y, x = vertices.unbind(-1)
+            values = self.w_tilde[0, 0, z, y, x]
+            wt = torch.where(w > 0, w * values, 0.).sum(dim=1)
+            return torch.where(inside, wt, torch.nan)
         z_n = 2.0 * (pts_zyx[:, 0] - self.origin_zyx[0]) / self.span_zyx[0].clamp(min=1e-6) - 1.0
         y_n = 2.0 * (pts_zyx[:, 1] - self.origin_zyx[1]) / self.span_zyx[1].clamp(min=1e-6) - 1.0
         x_n = 2.0 * (pts_zyx[:, 2] - self.origin_zyx[2]) / self.span_zyx[2].clamp(min=1e-6) - 1.0

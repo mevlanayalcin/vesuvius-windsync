@@ -1,6 +1,6 @@
 """vesuvius-windsync: Zero-GPU Helmholtz-Hodge 3D winding field solver & VC3D constraint generator."""
 
-__version__ = "4.0.0"
+__version__ = "4.2.0"
 
 from vesuvius_windsync.aniso_v4 import (
     AnisoV4Config,
@@ -27,6 +27,29 @@ from vesuvius_windsync.io import (
     load_umbilicus,
     load_winding_store,
     save_winding_store,
+)
+from vesuvius_windsync.wsm_fusion import (
+    WSMFusionConfig,
+    audit_raw_tile_circulation,
+    evaluate_fused_volume,
+    fuse_untwisted_chunk,
+    screened_poisson_polish_chunk,
+    stream_fused_to_zarr,
+)
+from vesuvius_windsync.wsm_sync import (
+    WSMSyncConfig,
+    WSMSyncResult,
+    WSMTileData,
+    build_overlap_graph,
+    compute_tile_theta_ref,
+    estimate_tile_signs,
+    lift_tile_angles,
+    raised_cosine_taper_3d,
+    solve_grounded_offsets,
+    split_high_residual_tiles,
+    synchronize_wsm_tiles,
+    untwist_tile_phase,
+    weighted_huber_location,
 )
 from vesuvius_windsync.wsm_bridge import (
     WSMRayConfig,
@@ -62,7 +85,26 @@ __all__ = [
     "WindingStoreData",
     "WSMNormalAccumulator",
     "WSMRayConfig",
+    "WSMSyncConfig",
+    "WSMSyncResult",
+    "WSMTileData",
     "WSMv3Model",
+    "WSMFusionConfig",
+    "audit_raw_tile_circulation",
+    "build_overlap_graph",
+    "compute_tile_theta_ref",
+    "estimate_tile_signs",
+    "evaluate_fused_volume",
+    "fuse_untwisted_chunk",
+    "lift_tile_angles",
+    "raised_cosine_taper_3d",
+    "screened_poisson_polish_chunk",
+    "solve_grounded_offsets",
+    "split_high_residual_tiles",
+    "stream_fused_to_zarr",
+    "synchronize_wsm_tiles",
+    "untwist_tile_phase",
+    "weighted_huber_location",
     "compute_structure_tensor_cell_centers",
     "eigendecomp_q_3x3_numpy",
     "eigendecomp_q_3x3_torch",

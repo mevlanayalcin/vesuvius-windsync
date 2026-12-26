@@ -95,8 +95,17 @@ class AnisoV4Config:
     refine_batch_size: int = 250_000
     device: str = "auto"
     st_cache_path: str | Path | None = None
+    eps_fill_mode: str = "uniform"
+    skip_coarser_refine_levels: bool = False
+    diag_sync_every: int = 20
 
     def __post_init__(self) -> None:
+        if str(self.eps_fill_mode) not in ("uniform", "support_aware"):
+            raise ValueError(
+                f"AnisoV4Config.eps_fill_mode must be 'uniform' or 'support_aware', got {self.eps_fill_mode!r}"
+            )
+        if int(self.diag_sync_every) < 1:
+            raise ValueError(f"AnisoV4Config.diag_sync_every must be >= 1, got {self.diag_sync_every!r}")
         for name in ("lam_sina", "beta_rank1", "st_sigma_d", "st_sigma_i", "eps_fill", "cg_rtol"):
             value = float(getattr(self, name))
             if not np.isfinite(value) or value < 0.0:
@@ -915,6 +924,8 @@ def solve_fullrank_aniso_cg(
     cg_maxiter: int = 1200,
     cg_rtol: float = 1e-5,
     device: str | torch.device | None = None,
+    cfg: FieldConfig | None = None,
+    eps_fill_mode: str = "uniform",
 ) -> tuple[WindingField, dict[str, Any]]:
     """Jacobi-PCG solve of the full-rank 3x3 cell tensor with a tangential sheet prior.
 
@@ -929,8 +940,10 @@ def solve_fullrank_aniso_cg(
     angle are down-weighted, and ``w_cell = min(cnt, 50) / 10`` (falling back to ``cnt >= 1``
     occupancy when fewer than four cells reach ``cnt >= 2``).
 
-    The energy per cell is ``w_cell * ||G W - g_hat||^2_{A_ray} + beta_sheet * coh * (n^T G W)^2``
-    written as the assembled system
+    The energy per cell is ``w_cell * ||G W - g_hat||^2_{A_ray}
+    + beta_sheet * coh * ||(I - n n^T) G W||^2`` (tangential sheet penalty on the component of
+    the total winding gradient perpendicular to the sheet normal ``n``), written as the
+    assembled system
 
         ``M_data = w_cell * A_ray + (beta_sheet * coh) * (I - n n^T)``
         ``M_phys = M_data + eps_fill * I``
@@ -940,6 +953,13 @@ def solve_fullrank_aniso_cg(
     ``inv_h = h_mean / (dz, dy, dx)`` so mixed cell aspect ratios stay exact.  The discrete
     operator is ``G^T M_disc G + stab * L + pin`` with the exact 8-corner cell-centre gradient
     ``G`` and its exact transpose, solved in ``float64``.
+
+    ``eps_fill_mode="support_aware"`` replaces the uniform diagonal ``eps_fill * I`` with the
+    per-cell support-aware regularization
+    ``eps_cell = eps_floor + (eps_fill - eps_floor) * (1 - clip(cnt / 5, 0, 1))^2`` where
+    ``eps_floor = min(0.001, eps_fill)``, so well-observed cells keep near-unit slope while empty
+    cells retain SPD infill.  Interval filtering uses ``cfg.min_spacing`` / ``cfg.max_spacing`` /
+    ``cfg.min_abs_trend`` when ``cfg`` is provided.
     """
 
     t0 = time.perf_counter()
@@ -958,6 +978,8 @@ def solve_fullrank_aniso_cg(
         raise ValueError(f"span_zyx must be finite and positive, got {span.tolist()}")
     if not np.isfinite(float(eps_fill)) or float(eps_fill) <= 0.0:
         raise ValueError(f"eps_fill must be a positive finite float, got {eps_fill!r}")
+    if str(eps_fill_mode) not in ("uniform", "support_aware"):
+        raise ValueError(f"eps_fill_mode must be 'uniform' or 'support_aware', got {eps_fill_mode!r}")
     dev = _resolve_torch_device(device)
     dtype = torch.float64
 
@@ -973,17 +995,23 @@ def solve_fullrank_aniso_cg(
     sign_r = np.asarray(geom["sign_r"], dtype=np.float64)
     runit = np.asarray(geom["runit"], dtype=np.float64)
     trend = np.asarray(geom["trend"], dtype=np.float64)
-    defaults = FieldConfig()
+    resolved_cfg = cfg if cfg is not None else FieldConfig()
+    min_spacing_used = float(resolved_cfg.min_spacing)
+    max_spacing_used = float(resolved_cfg.max_spacing)
+    min_abs_trend_used = float(resolved_cfg.min_abs_trend)
+    intervals_total = int(len(d_iv))
     valid = (
         np.isfinite(d_iv)
-        & (d_iv >= float(defaults.min_spacing))
-        & (d_iv <= float(defaults.max_spacing))
-        & (np.abs(trend[iv_r]) >= float(defaults.min_abs_trend))
+        & (d_iv >= min_spacing_used)
+        & (d_iv <= max_spacing_used)
+        & (np.abs(trend[iv_r]) >= min_abs_trend_used)
     )
     if int(np.count_nonzero(valid)) < 8:
         valid = np.isfinite(d_iv) & (d_iv > 0.0)
     if int(np.count_nonzero(valid)) == 0:
         raise ValueError("No valid crossing intervals found to build the Aniso-CG system.")
+    intervals_kept = int(np.count_nonzero(valid))
+    intervals_kept_frac = float(intervals_kept) / float(intervals_total) if intervals_total > 0 else 0.0
 
     mid_v = mid[valid]
     d_v = d_iv[valid]
@@ -1065,8 +1093,14 @@ def solve_fullrank_aniso_cg(
                 (1.0 if a == b else 0.0) - n_cell[:, a] * n_cell[:, b]
             )
     m_phys = m_data.copy()
+    if str(eps_fill_mode) == "support_aware":
+        eps_support = np.clip(cnt / 5.0, 0.0, 1.0)
+        eps_floor = min(0.001, float(eps_fill))
+        eps_cell = eps_floor + (float(eps_fill) - eps_floor) * (1.0 - eps_support) ** 2
+    else:
+        eps_cell = np.full(n_vox, float(eps_fill), dtype=np.float64)
     for a in range(3):
-        m_phys[a, a] += float(eps_fill)
+        m_phys[a, a] += eps_cell
     rhs_phys = (w_cell[None, :] * b_ray - np.einsum("abn,bn->an", m_data, gth.reshape(3, n_vox))).reshape(3, cz, cy, cx)
 
     inv_h = np.asarray([h_mean / dz, h_mean / dy, h_mean / dx], dtype=np.float64)
@@ -1148,7 +1182,9 @@ def solve_fullrank_aniso_cg(
         s_theta=float(s_theta),
         curl_defect=curl_mag,
         residual_defect=np.full(grid, np.nan, dtype=np.float32),
-        coarse_origin_zyx=origin.copy(),
+        # Curl and RMS defects live on cells. The winding potential lives
+        # on the bounding vertices, whose origin remains unchanged above.
+        coarse_origin_zyx=origin + 0.5 * np.asarray(spacing),
         coarse_spacing=h_mean,
         metadata={
             "stage": "stage1_aniso_cg",
@@ -1156,6 +1192,7 @@ def solve_fullrank_aniso_cg(
             "solver": "aniso_cg",
             "beta_sheet": float(beta_sheet),
             "node_spacing": [float(v) for v in spacing],
+            "defect_spacing_zyx": [float(v) for v in spacing],
         },
     )
     stats = {
@@ -1172,6 +1209,12 @@ def solve_fullrank_aniso_cg(
         "energy_data": float(energy_data),
         "energy_aniso": float(energy_aniso),
         "s_theta": float(s_theta),
+        "intervals_total": int(intervals_total),
+        "intervals_kept": int(intervals_kept),
+        "intervals_kept_frac": float(intervals_kept_frac),
+        "min_spacing_used": float(min_spacing_used),
+        "max_spacing_used": float(max_spacing_used),
+        "min_abs_trend_used": float(min_abs_trend_used),
     }
     return field, stats
 
@@ -1332,14 +1375,33 @@ def refine_stage2_sina(
     bs = max(bs, 1)
     cursor = 0
     stage_logs: list[dict[str, Any]] = []
+    stage1_mean_spacing = float(stage1_field.coarse_spacing)
+    if not np.isfinite(stage1_mean_spacing) or stage1_mean_spacing <= 0.0:
+        stage1_mean_spacing = float(np.mean(np.asarray(span_zyx, dtype=np.float64) / np.maximum(
+            np.asarray(stage1_field.w_tilde.shape, dtype=np.float64) - 1.0, 1.0)))
 
-    for h_sp, n_steps, lr, tp_w in zip(
+    for level_idx, (h_sp, n_steps, lr, tp_w) in enumerate(zip(
         v4_cfg.refine_spacings,
         v4_cfg.refine_steps,
         v4_cfg.refine_lrs,
         v4_cfg.refine_tp_weights,
-    ):
+    )):
+        if bool(v4_cfg.skip_coarser_refine_levels) and float(h_sp) > stage1_mean_spacing * (1.0 + 1e-9):
+            stage_logs.append(
+                {
+                    "spacing": float(h_sp),
+                    "shape": [int(v) for v in w_tensor.shape[2:]],
+                    "steps": 0,
+                    "median_abs_pair_residual": 0.0,
+                    "sina": 0.0,
+                    "seconds": 0.0,
+                    "skipped": True,
+                }
+            )
+            continue
         ts = time.perf_counter()
+        perm = np.random.default_rng(int(cfg.seed) + int(level_idx)).permutation(n_tot).astype(np.int64) if n_tot > 0 else np.empty(0, dtype=np.int64)
+        order_t = torch.from_numpy(perm).to(dev) if n_tot > 0 else None
         nz_s = max(int(round(span_zyx[0] / float(h_sp))) + 1, 5)
         ny_s = max(int(round(span_zyx[1] / float(h_sp))) + 1, 5)
         nx_s = max(int(round(span_zyx[2] / float(h_sp))) + 1, 5)
@@ -1364,31 +1426,36 @@ def refine_stage2_sina(
 
         med_res = 0.0
         sina_val = 0.0
+        sync_every = max(1, int(v4_cfg.diag_sync_every))
         for step in range(int(n_steps)):
             opt.zero_grad()
+            is_diag_step = ((step + 1) % sync_every == 0) or (step == int(n_steps) - 1)
             if n_tot > 0:
                 if cursor >= n_tot:
                     cursor = 0
                 end = min(cursor + bs, n_tot)
                 cur_bs = end - cursor
-                gb1 = g1_all[cursor:end].view(1, 1, 1, cur_bs, 3)
-                gb2 = g2_all[cursor:end].view(1, 1, 1, cur_bs, 3)
-                tb = target_all[cursor:end]
-                wb = w_all[cursor:end]
+                idx = order_t[cursor:end]
+                gb1 = g1_all[idx].view(1, 1, 1, cur_bs, 3)
+                gb2 = g2_all[idx].view(1, 1, 1, cur_bs, 3)
+                tb = target_all[idx]
+                wb = w_all[idx]
                 cursor = 0 if end >= n_tot else end
 
                 v1 = F.grid_sample(w_tensor, gb1, mode="bilinear", padding_mode="border", align_corners=True).view(-1)
                 v2 = F.grid_sample(w_tensor, gb2, mode="bilinear", padding_mode="border", align_corners=True).view(-1)
                 res = (v2 - v1) - tb
                 loss = (wb * F.huber_loss(res, torch.zeros_like(tb), reduction="none", delta=float(cfg.huber_delta))).mean()
-                med_res = float(res.detach().abs().median().item())
+                if is_diag_step:
+                    med_res = float(res.detach().abs().median().item())
             else:
                 loss = w_tensor.sum() * 0.0
                 med_res = 0.0
             if float(v4_cfg.lam_sina) > 0.0:
                 sina = _sina_penalty(w_tensor[0, 0], n_t, coh_t, stage_spacing, gth_cell)
                 loss = loss + float(v4_cfg.lam_sina) * sina
-                sina_val = float(sina.detach())
+                if is_diag_step:
+                    sina_val = float(sina.detach())
             if float(tp_w) > 0.0:
                 loss = loss + float(tp_w) * _thin_plate_regularizer(w_tensor[0, 0])
             loss.backward()
@@ -1456,12 +1523,14 @@ def solve_winding_field_v4(
     downsample_factor: int = 1,
     cfg: FieldConfig | None = None,
     v4_cfg: AnisoV4Config | None = None,
+    force_aniso_cg: bool = False,
 ) -> FieldSolveResult:
     """Run the WindSync v4.0 pipeline: Hodge auto-chirality, rank gate, Aniso-CG, SINA, purify.
 
     Supply either ``ct_zarr_path`` (CT structure tensors are computed and cached) or the
     precomputed ``(st_nrm, st_coh, st_origin_zyx, st_span_zyx)`` tuple, which lets unit tests run
-    without any Zarr file.
+    without any Zarr file. Set ``force_aniso_cg`` to bypass the collinearity
+    gate even when no cell contains enough intervals to estimate it.
     """
 
     cfg = cfg or FieldConfig()
@@ -1523,7 +1592,7 @@ def solve_winding_field_v4(
         }
 
     collin = measure_ray_collinearity(geom, origin, span, grid)
-    rank1 = bool(collin["rho_col_p50"] > float(v4_cfg.rho_col_threshold))
+    rank1 = bool(force_aniso_cg or collin["rho_col_p50"] > float(v4_cfg.rho_col_threshold))
     if rank1:
         stage1_field, s1_stats = solve_fullrank_aniso_cg(
             geom,
@@ -1539,6 +1608,8 @@ def solve_winding_field_v4(
             cg_maxiter=int(v4_cfg.cg_maxiter),
             cg_rtol=float(v4_cfg.cg_rtol),
             device=v4_cfg.device,
+            cfg=cfg,
+            eps_fill_mode=str(v4_cfg.eps_fill_mode),
         )
     else:
         stage1_field, s1_stats = solve_stage1_poisson(store, umbilicus_fn, replace(cfg, s_theta=s_theta), geom=geom)

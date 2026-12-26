@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from itertools import chain, product
 import json
 import math
 from pathlib import Path
@@ -257,6 +258,8 @@ def _write_defect_zarr_store(
                 "kind": "vesuvius_windsync_defect_atlas",
                 "coarse_origin_zyx": [float(v) for v in field.coarse_origin_zyx],
                 "coarse_spacing": float(field.coarse_spacing),
+                **({"defect_spacing_zyx": field.metadata["defect_spacing_zyx"]}
+                   if "defect_spacing_zyx" in field.metadata else {}),
                 "s_theta": float(field.s_theta),
             },
             indent=2,
@@ -355,6 +358,10 @@ def export_vc3d_ome_zarr(
     req_levels = sorted({int(lvl) for lvl in levels})
     if any(lvl < 0 or lvl >= LEVELS for lvl in req_levels):
         raise ValueError(f"Requested levels must be in [0, {LEVELS - 1}], got {req_levels}")
+    fused = field.metadata.get("source") == "wsm_fused_zarr"
+    want_high = [lvl for lvl in (1, 0) if lvl in req_levels]
+    if fused and write_defect_zarr is not None:
+        raise ValueError("Fused WSM fields have no curl or ray residual defect atlas")
 
     f_min = field.origin_zyx.astype(np.float64)
     f_max = (field.origin_zyx + field.span_zyx).astype(np.float64)
@@ -362,6 +369,8 @@ def export_vc3d_ome_zarr(
     if z_band is None:
         z_lo = max(0, int(math.floor(f_min[0] / ds4) * ds4))
         z_hi = min(full_shape[0], int(math.ceil(f_max[0] / ds4) * ds4))
+        if fused:
+            z_hi = min(full_shape[0], math.floor(f_max[0]) + 1)
     else:
         z_lo = max(0, int(z_band[0]))
         z_hi = min(full_shape[0], int(z_band[1]))
@@ -369,36 +378,64 @@ def export_vc3d_ome_zarr(
         raise ValueError(f"Empty z_band [{z_lo}, {z_hi}) for full_shape {full_shape}")
 
     shape2 = tuple(-(-s // ds4) for s in full_shape)
-    iz_lo = max(0, z_lo // ds4)
+    iz_lo = -(-z_lo // ds4) if fused else z_lo // ds4
     iz_hi = min(shape2[0], -(-z_hi // ds4))
     iy_lo = max(0, int(math.floor((f_min[1] - valid_radius_pad) / ds4)))
     iy_hi = min(shape2[1], int(math.ceil((f_max[1] + valid_radius_pad) / ds4)) + 1)
     ix_lo = max(0, int(math.floor((f_min[2] - valid_radius_pad) / ds4)))
     ix_hi = min(shape2[2], int(math.ceil((f_max[2] + valid_radius_pad) / ds4)) + 1)
-    if iz_hi <= iz_lo or iy_hi <= iy_lo or ix_hi <= ix_lo:
+    if (iz_hi <= iz_lo or iy_hi <= iy_lo or ix_hi <= ix_lo) and not (fused and want_high):
         raise ValueError("Field bounding box does not overlap full_shape_zyx")
+
+    def fused_high_blocks():
+        # Resample the untwisted potential at L0/L1 vertex coordinates and
+        # restore theta there. Visit each output chunk once, even for crops.
+        for lvl in want_high:
+            factor = 1 << lvl
+            level_shape = [math.ceil(n / factor) for n in full_shape]
+            lo = np.maximum(np.ceil(f_min / factor).astype(int), [math.ceil(z_lo / factor), 0, 0])
+            hi = np.minimum(np.floor(f_max / factor).astype(int) + 1, level_shape)
+            hi[0] = min(hi[0], math.ceil(z_hi / factor))
+            ranges = [range(a - a % chunk_size, b, chunk_size) for a, b in zip(lo, hi)]
+            for block in product(*ranges):
+                start = np.maximum(block, lo)
+                end = np.minimum(np.array(block) + chunk_size, hi)
+                axes = [np.arange(a, b) * factor for a, b in zip(start, end)]
+                values, valid = _eval_field_on_grid_box(field, umbilicus_fn, *axes)
+                if valid.any():
+                    yield lvl, tuple(start), values, valid
 
     coords_z = np.arange(iz_lo, iz_hi, dtype=np.float64) * ds4
     coords_y = np.arange(iy_lo, iy_hi, dtype=np.float64) * ds4
     coords_x = np.arange(ix_lo, ix_hi, dtype=np.float64) * ds4
 
     w2, m2 = _eval_field_on_grid_box(field, umbilicus_fn, coords_z, coords_y, coords_x)
-    if not np.any(m2):
-        raise ValueError("No finite winding values landed inside full_shape_zyx")
-
-    w_min = float(w2[m2].min())
-    w_max = float(w2[m2].max())
+    blocks = fused_high_blocks() if fused else iter(())
+    if m2.any():
+        w_min, w_max = float(w2[m2].min()), float(w2[m2].max())
+    else:
+        # A thin crop can intersect L0/L1 yet miss every L2 plane.
+        first = next(blocks, None)
+        if first is None:
+            raise ValueError("No finite winding values landed inside full_shape_zyx")
+        blocks = chain([first], blocks)
+        w_min, w_max = math.inf, -math.inf
+    # At finer levels, the untwisted grid may have extrema absent at L2.
+    lower, upper = w_min, w_max
+    if fused and want_high:
+        lower = float(np.nanmin(field.w_tilde)) - abs(field.s_theta) / 2
+        upper = float(np.nanmax(field.w_tilde)) + abs(field.s_theta) / 2
     if winding_offset is None:
-        eff_offset = float(max(0, math.ceil(1.0 - w_min))) if w_min < 0.5 else 0.0
+        eff_offset = float(max(0, math.ceil(1.0 - lower))) if lower < 0.5 else 0.0
     else:
         eff_offset = float(winding_offset)
-    if w_min + eff_offset < (0.5 / winding_scale):
+    if lower + eff_offset < (0.5 / winding_scale):
         raise ValueError(
-            f"winding_offset={eff_offset} yields min shifted winding {w_min + eff_offset:.4f} <= 0"
+            f"winding_offset={eff_offset} yields min shifted winding {lower + eff_offset:.4f} below encoding range"
         )
-    if (w_max + eff_offset) * winding_scale > 65535.0:
+    if (upper + eff_offset) * winding_scale > 65535.0:
         raise ValueError(
-            f"(w_max={w_max:.2f} + offset={eff_offset:.2f}) * {winding_scale} exceeds uint16 max 65535"
+            f"(w_max={upper:.2f} + offset={eff_offset:.2f}) * {winding_scale} exceeds uint16 max 65535"
         )
 
     root_attrs = {
@@ -459,11 +496,17 @@ def export_vc3d_ome_zarr(
             ori = [o // 2 for o in ori]
 
     # Levels 1 and 0 via tiled trilinear upsampling from level-2 chunks (only populated tiles)
-    want_high = [lvl for lvl in (1, 0) if lvl in req_levels]
     for lvl in want_high:
         valid_voxels_by_level[str(lvl)] = 0
 
-    if want_high:
+    if fused and want_high:
+        for lvl, start, values, valid in blocks:
+            w_min = min(w_min, float(values[valid].min()))
+            w_max = max(w_max, float(values[valid].max()))
+            u16 = encode_u16_winding(values, valid, scale=winding_scale, offset=eff_offset)
+            valid_voxels_by_level[str(lvl)] += int(np.count_nonzero(u16))
+            writer.write_block(lvl, start, u16)
+    elif want_high:
         c_step = max(16, int(chunk_size))
         nz2, ny2, nx2 = w2.shape
         # Replace NaNs in w2 with nearest finite fallback inside tile so trilinear never NaN-bleeds edges

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field as dc_field
+from operator import index
 from pathlib import Path
 import time
 from typing import Any, Callable
@@ -97,6 +98,15 @@ def _grid_axes(origin_zyx: np.ndarray, span_zyx: np.ndarray, shape: tuple[int, i
     )
 
 
+def _masked_grid_interp(axes: tuple[np.ndarray, ...], data: np.ndarray) -> Callable:
+    """Require finite support only at vertices with nonzero trilinear weight."""
+    bad = ~np.isfinite(data)
+    value = RegularGridInterpolator(axes, np.where(bad, 0, data), bounds_error=False)
+    missing = RegularGridInterpolator(axes, bad.astype(np.float32), bounds_error=False)
+    # 0 * NaN would otherwise invalidate an exact vertex next to a hole.
+    return lambda pts: np.where(missing(pts) <= 1e-12, value(pts), np.nan)
+
+
 def _normalize_xyz_for_grid_sample(pts_zyx: np.ndarray, origin_zyx: np.ndarray, span_zyx: np.ndarray) -> torch.Tensor:
     z_n = 2.0 * (pts_zyx[:, 0] - origin_zyx[0]) / max(float(span_zyx[0]), 1e-9) - 1.0
     y_n = 2.0 * (pts_zyx[:, 1] - origin_zyx[1]) / max(float(span_zyx[1]), 1e-9) - 1.0
@@ -117,25 +127,83 @@ class WindingField:
     coarse_origin_zyx: np.ndarray
     coarse_spacing: float
     metadata: dict[str, Any] = dc_field(default_factory=dict)
-    _w_interp: RegularGridInterpolator | None = dc_field(default=None, init=False, repr=False)
-    _res_interp: RegularGridInterpolator | None = dc_field(default=None, init=False, repr=False)
-    _curl_interp: RegularGridInterpolator | None = dc_field(default=None, init=False, repr=False)
+    _w_interp: Callable | None = dc_field(default=None, init=False, repr=False)
+    _res_interp: Callable | None = dc_field(default=None, init=False, repr=False)
+    _curl_interp: Callable | None = dc_field(default=None, init=False, repr=False)
 
-    def _get_w_interp(self) -> RegularGridInterpolator:
+    @classmethod
+    def from_fused_zarr(
+        cls,
+        path: str | Path,
+        *,
+        crop: tuple[int, int, int, int, int, int] | None = None,
+        stride: int = 1,
+    ) -> "WindingField":
+        """Read a selection of a ``stream_fused_to_zarr`` grid into memory.
+
+        Crop bounds are half-open array indices (z0,z1,y0,y1,x0,x1). A stride
+        above one subsamples vertices without averaging. Positive fusion weight
+        includes any global fallback. Fused grids lack ray and curl atlases.
+        """
+        import zarr
+
+        group = zarr.open_group(str(path), mode="r")
+        u, weight = group["u_tilde"], group["weight"]
+        origin = np.asarray(group.attrs["origin_zyx"], dtype=np.float64)
+        step = np.asarray(group.attrs["step_zyx"], dtype=np.float64)
+        sign = float(group.attrs["s_theta"])
+        if (u.ndim != 3 or weight.shape != u.shape or tuple(group.attrs["shape_zyx"]) != u.shape
+                or origin.shape != (3,) or not np.isfinite(origin).all()
+                or step.shape != (3,) or not np.isfinite(step).all() or np.any(step <= 0)
+                or not np.isfinite(sign)):
+            raise ValueError("Inconsistent fused Zarr grid or invalid geometry")
+        stride = index(stride)
+        if stride < 1:
+            raise ValueError("stride must be positive")
+        lo, hi = (0, 0, 0), u.shape
+        if crop is not None:
+            lo, hi = tuple(map(index, crop[::2])), tuple(map(index, crop[1::2]))
+            if len(crop) != 6 or any(not 0 <= a < b <= n for a, b, n in zip(lo, hi, u.shape)):
+                raise ValueError("crop must be a nonempty half-open box inside the fused grid")
+        selection = tuple(slice(a, b, stride) for a, b in zip(lo, hi))
+        values = np.asarray(u[selection], dtype=np.float32)
+        w = weight[selection]
+        valid = (w > 0) & np.isfinite(w) & np.isfinite(values)
+        if not valid.any():
+            raise ValueError("No covered samples in the selected fused grid")
+        values[~valid] = np.nan
+        start = origin + step * lo
+        span = step * stride * (np.asarray(values.shape) - 1)
+        missing = np.full((1, 1, 1), np.nan, dtype=np.float32)
+        return cls(
+            w_tilde=values, origin_zyx=start, span_zyx=span, s_theta=sign,
+            curl_defect=missing, residual_defect=missing.copy(),
+            coarse_origin_zyx=start.copy(), coarse_spacing=float(step.min() * stride),
+            metadata={"source": "wsm_fused_zarr", "stride": stride, "defect_atlases": False},
+        )
+
+    def _get_w_interp(self) -> Callable:
         if self._w_interp is None:
             za, ya, xa = _grid_axes(self.origin_zyx, self.span_zyx, self.w_tilde.shape)
-            self._w_interp = RegularGridInterpolator((za, ya, xa), self.w_tilde.astype(np.float64), bounds_error=False, fill_value=np.nan)
+            if self.metadata.get("source") == "wsm_fused_zarr":
+                self._w_interp = _masked_grid_interp((za, ya, xa), self.w_tilde)
+            else:
+                self._w_interp = RegularGridInterpolator((za, ya, xa), self.w_tilde.astype(np.float64), bounds_error=False, fill_value=np.nan)
         return self._w_interp
 
-    def _get_defect_interps(self) -> tuple[RegularGridInterpolator, RegularGridInterpolator]:
+    def _get_defect_interps(self) -> tuple[Callable, Callable]:
         if self._res_interp is None or self._curl_interp is None:
-            nz, ny, nx = self.residual_defect.shape
-            h = self.coarse_spacing
-            za = self.coarse_origin_zyx[0] + np.arange(nz) * h
-            ya = self.coarse_origin_zyx[1] + np.arange(ny) * h
-            xa = self.coarse_origin_zyx[2] + np.arange(nx) * h
-            self._res_interp = RegularGridInterpolator((za, ya, xa), self.residual_defect.astype(np.float64), bounds_error=False, fill_value=np.nan)
-            self._curl_interp = RegularGridInterpolator((za, ya, xa), self.curl_defect.astype(np.float64), bounds_error=False, fill_value=np.nan)
+            spacing = self.metadata.get("defect_spacing_zyx")
+            h = spacing if spacing is not None else (self.coarse_spacing,) * 3
+            axes = tuple(self.coarse_origin_zyx[i] + np.arange(n) * h[i]
+                         for i, n in enumerate(self.residual_defect.shape))
+            if spacing is not None:
+                self._res_interp = _masked_grid_interp(axes, self.residual_defect)
+                self._curl_interp = _masked_grid_interp(axes, self.curl_defect)
+            else:
+                # Preserve the original vertex atlas convention for saved fields.
+                self._res_interp = RegularGridInterpolator(axes, self.residual_defect.astype(np.float64), bounds_error=False)
+                self._curl_interp = RegularGridInterpolator(axes, self.curl_defect.astype(np.float64), bounds_error=False)
         return self._res_interp, self._curl_interp
 
     def evaluate(
@@ -642,9 +710,14 @@ def purify_store_with_field(
 
     # Populate coarse-grid spatial residual defect atlas from input-store interval errors
     nz_c, ny_c, nx_c = field.curl_defect.shape
-    h1 = field.coarse_spacing
-    c_min = field.coarse_origin_zyx
-    ijk_all = np.clip(np.round((mid - c_min) / h1).astype(np.int32), 0, [nz_c - 1, ny_c - 1, nx_c - 1])
+    spacing = field.metadata.get("defect_spacing_zyx")
+    if spacing is not None:
+        # Match Aniso-CG's half-open cells, including ties on cell faces.
+        bins = np.floor((mid - field.origin_zyx) / spacing)
+    else:
+        bins = np.round((mid - field.coarse_origin_zyx) / field.coarse_spacing)
+    ijk_all = np.clip(bins.astype(np.int32), 0, [nz_c - 1, ny_c - 1, nx_c - 1])
+    del bins
     flat_all = (ijk_all[:, 0].astype(np.int64) * ny_c + ijk_all[:, 1].astype(np.int64)) * nx_c + ijk_all[:, 2].astype(np.int64)
     n_vox = nz_c * ny_c * nx_c
     c_all = np.bincount(flat_all, minlength=n_vox).astype(np.float64)

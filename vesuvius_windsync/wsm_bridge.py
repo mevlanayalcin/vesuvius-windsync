@@ -1014,7 +1014,12 @@ def predict_wsm_v3_tile(
     dev = _resolve_model_device(model, device)
     x = _as_batch(ct_cube).to(dev)
     autocast = bool(use_bf16) and dev.type == "cuda"
-    with torch.no_grad(), torch.autocast(device_type="cuda", dtype=torch.bfloat16, enabled=autocast):
+    amp_dtype = (
+        torch.bfloat16
+        if (autocast and torch.cuda.get_device_capability(dev)[0] >= 8)
+        else torch.float16
+    )
+    with torch.no_grad(), torch.autocast(device_type="cuda", dtype=amp_dtype, enabled=autocast):
         out = model(x)
     bp = out["band_p"].detach().float().cpu().numpy()
     q = out["Q"].detach().float().cpu().numpy()
@@ -8059,24 +8064,53 @@ def solve_winding_field_from_wsm(
     lam_sina: float = 1.0,
     device: str = "auto",
     force_aniso_cg: bool = True,
+    stage1_solver: str | None = None,
 ) -> FieldSolveResult:
     """Solve a global 3D winding field from WSM v3 rays + neural ``Q`` normals.
 
-    Enforces the exact directional least-squares ``Aniso-CG`` Stage-1 solver
+    Defaults to the low-threshold directional least-squares ``Aniso-CG`` Stage-1 gate
     (``rho_col_threshold = 1e-6``) by default even when a custom ``v4_cfg`` is provided
     (set ``force_aniso_cg=False`` to keep ``v4_cfg.rho_col_threshold``), avoiding the
     ``cos^2(alpha)`` gradient underestimation of ``sum(u_v) / sum(d_v)`` on
     multi-directional oblique WSM v3 cone rays.
+
+    ``stage1_solver`` explicitly selects the Stage-1 gate: ``"aniso_cg"`` forces
+    Aniso-CG even if no cell has enough rays to estimate collinearity,
+    ``"poisson"`` forces a threshold of ``1.0``, ``"auto"`` keeps
+    ``v4_cfg.rho_col_threshold`` (default ``0.99``), and ``None`` preserves the legacy
+    ``force_aniso_cg`` behavior.
     """
+    solver_key: str | None = None
+    if stage1_solver is not None:
+        solver_key = str(stage1_solver).strip().lower()
+        if solver_key not in ("aniso_cg", "poisson", "auto"):
+            raise ValueError(
+                f"stage1_solver must be None, 'aniso_cg', 'poisson', or 'auto', got {stage1_solver!r}"
+            )
     if v4_cfg is None:
+        if solver_key == "aniso_cg":
+            rho_thresh = 1e-6
+        elif solver_key == "poisson":
+            rho_thresh = 1.0
+        elif solver_key == "auto":
+            rho_thresh = 0.99
+        else:
+            rho_thresh = 1e-6 if force_aniso_cg else 0.99
         resolved_v4 = AnisoV4Config(
             lam_sina=float(lam_sina),
             beta_rank1=float(beta_sheet),
-            rho_col_threshold=1e-6 if force_aniso_cg else 0.99,
+            rho_col_threshold=rho_thresh,
             device=device,
         )
     else:
-        resolved_v4 = replace(v4_cfg, rho_col_threshold=1e-6) if force_aniso_cg else v4_cfg
+        if solver_key == "aniso_cg":
+            resolved_v4 = replace(v4_cfg, rho_col_threshold=1e-6)
+        elif solver_key == "poisson":
+            resolved_v4 = replace(v4_cfg, rho_col_threshold=1.0)
+        elif solver_key == "auto":
+            resolved_v4 = v4_cfg
+        else:
+            resolved_v4 = replace(v4_cfg, rho_col_threshold=1e-6) if force_aniso_cg else v4_cfg
     res = solve_winding_field_v4(
         store,
         umbilicus_fn,
@@ -8086,6 +8120,13 @@ def solve_winding_field_from_wsm(
         st_span_zyx=np.asarray(span_zyx, dtype=np.float64).reshape(3),
         cfg=cfg,
         v4_cfg=resolved_v4,
+        force_aniso_cg=solver_key == "aniso_cg",
     )
     res.stats["wsm_bridge"] = True
+    res.stats["resolved_stage1_solver"] = (
+        "aniso_cg" if str(res.stats.get("rank1_gate")) == "aniso_cg" else "poisson"
+    )
+    res.stats["resolved_beta_rank1"] = float(resolved_v4.beta_rank1)
+    res.stats["resolved_lam_sina"] = float(resolved_v4.lam_sina)
+    res.stats["resolved_eps_fill_mode"] = str(resolved_v4.eps_fill_mode)
     return res
