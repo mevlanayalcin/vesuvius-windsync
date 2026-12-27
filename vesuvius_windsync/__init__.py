@@ -1,6 +1,6 @@
 """vesuvius-windsync: Zero-GPU Helmholtz-Hodge 3D winding field solver & VC3D constraint generator."""
 
-__version__ = "4.2.0"
+__version__ = "4.3.0"
 
 from vesuvius_windsync.aniso_v4 import (
     AnisoV4Config,

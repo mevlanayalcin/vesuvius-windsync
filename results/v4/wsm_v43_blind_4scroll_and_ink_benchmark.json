@@ -1,0 +1,997 @@
+{
+  "schema": "vesuvius_windsync.wsm_v43_blind_4scroll_and_ink_benchmark.v1",
+  "date_utc": "2026-12-27",
+  "frozen_preset": {
+    "sync": "WSMSyncConfig.strong_preset() (anchor_sigma=0.002, anchor_weight_scale=1.0, offset_irls_iters=60, enable_octant_split=False)",
+    "fusion": "WSMFusionConfig.strong_poisson_preset() (enable_screened_poisson=True, screening_length_cells=12.0, halo_cells=24, chunk_blend_margin=16)",
+    "selection_scroll": "PHerc0139",
+    "total_paired_wins_across_4_scrolls": "96/103",
+    "frozen_out_of_scroll_transfers": [
+      "PHerc0800"
+    ],
+    "new_blind_out_of_scroll_transfers": [
+      "PHercParis4",
+      "PHerc0332"
+    ],
+    "transfer_only_paired_wins": "59/66"
+  },
+  "four_scroll_wsm_v3_matrix": {
+    "PHerc0139": {
+      "transfer_status": "SELECTION_SCROLL",
+      "chirality": "ACW (s_theta=+1.0, auto)",
+      "gt_label": "public_tifxyz_segments_full360",
+      "n_tiles": 859,
+      "n_gt_items": 37,
+      "upstream_drop_cut_unwrapped_std": 0.5375,
+      "upstream_drop_cut_unwrapped_acc05": 0.7088,
+      "v43_strong_p12_m16_std": 0.4112,
+      "v43_strong_p12_m16_acc05": 0.7775,
+      "v43_strong_p12_m16_unrounded_common": {
+        "std": 0.4112157629309984,
+        "acc05": 0.7777478685354678
+      },
+      "paired_wins": 37,
+      "n_paired": 37,
+      "paired_median_delta_std": -0.1124,
+      "paired_ci95": [
+        -0.1299,
+        -0.0932
+      ],
+      "matched_mid_z_seam": {
+        "n_valid": 2531576,
+        "upstream_p95": 0.015444738790392876,
+        "candidate_p95": 0.013767650350928307,
+        "relative_change_pct": -10.858639062952435
+      },
+      "cross_chunk_p95_drop_pct": {
+        "z": 66.73425572519083,
+        "y": 59.931341522287184,
+        "x": 67.16291411201001
+      },
+      "native_preset_m16_std": 0.4112,
+      "native_preset_m16_acc05": 0.7775
+    },
+    "PHerc0800": {
+      "transfer_status": "FROZEN_PRESET_TRANSFER_FROM_V42",
+      "chirality": "CW (s_theta=-1.0, auto)",
+      "gt_label": "public_tifxyz_segments",
+      "n_tiles": 600,
+      "n_gt_items": 6,
+      "upstream_drop_cut_std": 0.1932,
+      "upstream_drop_cut_acc05": 0.949,
+      "v43_strong_p12_m16_std": 0.1872,
+      "v43_strong_p12_m16_acc05": 0.9525,
+      "v43_strong_p12_m16_unrounded_common": {
+        "std": 0.1872352158170445,
+        "acc05": 0.9525072532103779
+      },
+      "native_preset_m16_std": 0.1869,
+      "native_preset_m16_acc05": 0.9524,
+      "paired_wins": 6,
+      "n_paired": 6,
+      "paired_median_delta_std": -0.0109,
+      "paired_ci95": [
+        -0.019,
+        -0.0048
+      ],
+      "matched_mid_z_seam": {
+        "n_valid": 771719,
+        "upstream_p95": 0.01765441708266735,
+        "candidate_p95": 0.012492123059928417,
+        "relative_change_pct": -29.240806980861123
+      },
+      "cross_chunk_p95_drop_pct": {
+        "z": 50.605214152700185,
+        "y": 43.00198368966277,
+        "x": 20.523034340269675
+      },
+      "note": "PHerc0800 appeared in v4.2.0 ablations (octant-split comparison); evaluated here with the frozen PHerc0139-selected v4.3.0 preset without retuning. c384_m16 uses chunk_shape=(64,384,384), tol=1e-4 for v4.2.0 parity; native_preset_m16 uses literal strong_poisson_preset() (64,256,256)."
+    },
+    "PHercParis4_cw_explicit": {
+      "scroll": "PHercParis4",
+      "transfer_status": "BLIND_OUT_OF_SCROLL_ZERO_RETUNING",
+      "gt_label": "verified_patches_100226",
+      "roi_zyx": [
+        10240,
+        10752,
+        1280,
+        6432,
+        1792,
+        7744
+      ],
+      "grid_shape_zyx": [
+        256,
+        2576,
+        2976
+      ],
+      "z_vis": 10343,
+      "s_theta_expected": -1.0,
+      "s_theta_used": -1.0,
+      "n_tiles": 2338,
+      "n_gt_items": 20,
+      "wsm_rays": 2055035,
+      "wsm_crossings": 11951185,
+      "sync_s": 105.96,
+      "fuse_s": 1546.39,
+      "global_p0_segments": {
+        "n_segments": 20,
+        "total_pts": 4546,
+        "seg_std": 0.3297,
+        "seg_mean_std": 0.3245,
+        "seg_acc05": 0.8651,
+        "seg_acc025": 0.6206,
+        "seg_med_p5p95": 1.026
+      },
+      "paired_vs_upstream_drop_cut": {
+        "n_paired": 20,
+        "total_pts": 4546,
+        "upstream": {
+          "n_segments": 20,
+          "total_pts": 4546,
+          "seg_std": 0.2863,
+          "seg_mean_std": 0.4342,
+          "seg_acc05": 0.8141,
+          "seg_acc025": 0.6434,
+          "seg_med_p5p95": 0.9547
+        },
+        "candidate": {
+          "n_segments": 20,
+          "total_pts": 4546,
+          "seg_std": 0.2805,
+          "seg_mean_std": 0.3627,
+          "seg_acc05": 0.8341,
+          "seg_acc025": 0.6384,
+          "seg_med_p5p95": 0.911
+        },
+        "b_better_count": 13,
+        "median_delta_std": -0.0199,
+        "mean_delta_std": -0.0716,
+        "bootstrap_ci95_median_delta": [
+          -0.1163,
+          0.0179
+        ]
+      },
+      "matched_mid_z_seam": {
+        "n_valid": 4520097,
+        "upstream_p95": 0.03987720608711243,
+        "candidate_p95": 0.024073947221040726,
+        "relative_change_pct": -39.62980463463066
+      },
+      "cross_chunk_p95": {
+        "z": {
+          "n": 13521248,
+          "edge_p95": 0.005067,
+          "left_p95": 0.005026,
+          "right_p95": 0.005126
+        },
+        "y": {
+          "n": 4365399,
+          "edge_p95": 0.007442,
+          "left_p95": 0.007178,
+          "right_p95": 0.007432
+        },
+        "x": {
+          "n": 4501233,
+          "edge_p95": 0.005956,
+          "left_p95": 0.00584,
+          "right_p95": 0.005716
+        }
+      },
+      "heldout_rays_k1": {
+        "n_pairs": 80000,
+        "origin_slope": 0.9557,
+        "ratio_median": 0.9888,
+        "ratio_iqr": [
+          0.9526,
+          1.0185
+        ],
+        "mae": 0.0891,
+        "med_ae": 0.0336,
+        "acc_025w": 0.9519,
+        "acc_050w": 0.9814
+      },
+      "theta0_seam_audit": {
+        "upstream_drop_cut": {
+          "n_probed": 240,
+          "n_foreground": 211,
+          "n_valid": 211,
+          "jump_median": -0.5263,
+          "jump_iqr": [
+            -0.6748,
+            -0.3609
+          ],
+          "jump_min_max": [
+            -1.3992,
+            -0.0419
+          ],
+          "phase_seam_mismatch_median_wraps": 0.3433,
+          "phase_seam_mismatch_p90_wraps": 0.4657
+        },
+        "v43_strong_p12_m16": {
+          "n_probed": 240,
+          "n_foreground": 211,
+          "n_valid": 211,
+          "jump_median": -0.4939,
+          "jump_iqr": [
+            -0.6225,
+            -0.3253
+          ],
+          "jump_min_max": [
+            -1.298,
+            0.6659
+          ],
+          "phase_seam_mismatch_median_wraps": 0.3618,
+          "phase_seam_mismatch_p90_wraps": 0.4654
+        }
+      },
+      "relative_windings": {
+        "upstream_drop_cut": {
+          "n_pairs_in_roi": 451,
+          "n_valid_pairs": 451,
+          "mae": 0.41654,
+          "median_ae": 0.20267,
+          "exact_acc": 0.74501,
+          "within_1_acc": 0.95787,
+          "slope": 1.10154,
+          "pearson_r": 0.98544
+        },
+        "v43_strong_p12_m16": {
+          "n_pairs_in_roi": 451,
+          "n_valid_pairs": 451,
+          "mae": 0.38037,
+          "median_ae": 0.21676,
+          "exact_acc": 0.7694,
+          "within_1_acc": 0.97118,
+          "slope": 1.07824,
+          "pearson_r": 0.98603
+        }
+      },
+      "same_windings": {
+        "upstream_drop_cut": {
+          "n_pairs_in_roi": 28545,
+          "n_valid_pairs": 28545,
+          "median_abs_dw": 0.29067,
+          "mean_abs_dw": 0.62058,
+          "within_05_frac": 0.60701,
+          "within_10_frac": 0.74917
+        },
+        "v43_strong_p12_m16": {
+          "n_pairs_in_roi": 28545,
+          "n_valid_pairs": 28545,
+          "median_abs_dw": 0.28145,
+          "mean_abs_dw": 0.4726,
+          "within_05_frac": 0.65237,
+          "within_10_frac": 0.85185
+        }
+      },
+      "note": "Explicit true CW chirality s_theta=-1.0 on thin 512-slice slab z=[10240, 10752). On the full 18,946-slice PHercParis4 scroll, Stage-1 s_theta='auto' detects -1.0 (c_harm_ray=-0.5681); on this thin 512-slice crushed-core slab, Stage-1 s_theta='auto' selected +1.0 (audited in PHercParis4_auto_thin_slab_audit).",
+      "raw_tile_circulation_audit": {
+        "radii": [
+          300.0,
+          500.0,
+          800.0,
+          1100.0
+        ],
+        "circulations": [
+          -0.09251467417125259,
+          0.4832148213234295,
+          5.550391451802215,
+          -7.143330387300394
+        ],
+        "coverage_per_radius": [
+          1.0,
+          0.9166666666666666,
+          0.75,
+          0.5138888888888888
+        ],
+        "closed_loops": [
+          true,
+          false,
+          false,
+          false
+        ],
+        "median_circulation": -0.09251467417125259,
+        "median_closed_circulation": -0.09251467417125259,
+        "coverage_frac": 0.7951388888888888
+      }
+    },
+    "PHercParis4_auto_thin_slab_audit": {
+      "scroll": "PHercParis4",
+      "transfer_status": "BLIND_OUT_OF_SCROLL_ZERO_RETUNING",
+      "gt_label": "verified_patches_100226",
+      "roi_zyx": [
+        10240,
+        10752,
+        1280,
+        6432,
+        1792,
+        7744
+      ],
+      "grid_shape_zyx": [
+        256,
+        2576,
+        2976
+      ],
+      "z_vis": 10343,
+      "s_theta_expected": -1.0,
+      "s_theta_used": 1.0,
+      "n_tiles": 2338,
+      "n_gt_items": 20,
+      "wsm_rays": 2055035,
+      "wsm_crossings": 11951185,
+      "sync_s": 113.83,
+      "fuse_s": 1529.64,
+      "global_p0_segments": {
+        "n_segments": 20,
+        "total_pts": 4546,
+        "seg_std": 0.331,
+        "seg_mean_std": 0.3261,
+        "seg_acc05": 0.8633,
+        "seg_acc025": 0.62,
+        "seg_med_p5p95": 1.0051
+      },
+      "paired_vs_upstream_drop_cut": {
+        "n_paired": 20,
+        "total_pts": 4546,
+        "upstream": {
+          "n_segments": 20,
+          "total_pts": 4546,
+          "seg_std": 0.2863,
+          "seg_mean_std": 0.4342,
+          "seg_acc05": 0.8141,
+          "seg_acc025": 0.6434,
+          "seg_med_p5p95": 0.9547
+        },
+        "candidate": {
+          "n_segments": 20,
+          "total_pts": 4546,
+          "seg_std": 0.2759,
+          "seg_mean_std": 0.3681,
+          "seg_acc05": 0.8324,
+          "seg_acc025": 0.6323,
+          "seg_med_p5p95": 0.8975
+        },
+        "b_better_count": 13,
+        "median_delta_std": -0.0203,
+        "mean_delta_std": -0.0661,
+        "bootstrap_ci95_median_delta": [
+          -0.1151,
+          0.0214
+        ]
+      },
+      "matched_mid_z_seam": {
+        "n_valid": 4520097,
+        "upstream_p95": 0.03987720608711243,
+        "candidate_p95": 0.02409156784415245,
+        "relative_change_pct": -39.58561742885392
+      },
+      "cross_chunk_p95": {
+        "z": {
+          "n": 13521248,
+          "edge_p95": 0.005067,
+          "left_p95": 0.005027,
+          "right_p95": 0.005127
+        },
+        "y": {
+          "n": 4365399,
+          "edge_p95": 0.007442,
+          "left_p95": 0.007178,
+          "right_p95": 0.007432
+        },
+        "x": {
+          "n": 4501233,
+          "edge_p95": 0.005955,
+          "left_p95": 0.005841,
+          "right_p95": 0.005716
+        }
+      },
+      "heldout_rays_k1": {
+        "n_pairs": 80000,
+        "origin_slope": 0.9559,
+        "ratio_median": 0.9889,
+        "ratio_iqr": [
+          0.9529,
+          1.0186
+        ],
+        "mae": 0.0892,
+        "med_ae": 0.0336,
+        "acc_025w": 0.9518,
+        "acc_050w": 0.9813
+      },
+      "theta0_seam_audit": {
+        "upstream_drop_cut": {
+          "n_probed": 240,
+          "n_foreground": 211,
+          "n_valid": 211,
+          "jump_median": -0.5263,
+          "jump_iqr": [
+            -0.6748,
+            -0.3609
+          ],
+          "jump_min_max": [
+            -1.3992,
+            -0.0419
+          ],
+          "phase_seam_mismatch_median_wraps": 0.3433,
+          "phase_seam_mismatch_p90_wraps": 0.4657
+        },
+        "v43_strong_p12_m16": {
+          "n_probed": 240,
+          "n_foreground": 211,
+          "n_valid": 211,
+          "jump_median": -0.4875,
+          "jump_iqr": [
+            -0.6171,
+            -0.3186
+          ],
+          "jump_min_max": [
+            -1.2947,
+            0.6892
+          ],
+          "phase_seam_mismatch_median_wraps": 0.3624,
+          "phase_seam_mismatch_p90_wraps": 0.4696
+        }
+      },
+      "relative_windings": {
+        "upstream_drop_cut": {
+          "n_pairs_in_roi": 451,
+          "n_valid_pairs": 451,
+          "mae": 0.41654,
+          "median_ae": 0.20267,
+          "exact_acc": 0.74501,
+          "within_1_acc": 0.95787,
+          "slope": 1.10154,
+          "pearson_r": 0.98544
+        },
+        "v43_strong_p12_m16": {
+          "n_pairs_in_roi": 451,
+          "n_valid_pairs": 451,
+          "mae": 0.3839,
+          "median_ae": 0.21231,
+          "exact_acc": 0.7694,
+          "within_1_acc": 0.96674,
+          "slope": 1.08038,
+          "pearson_r": 0.9858
+        }
+      },
+      "same_windings": {
+        "upstream_drop_cut": {
+          "n_pairs_in_roi": 28545,
+          "n_valid_pairs": 28545,
+          "median_abs_dw": 0.29067,
+          "mean_abs_dw": 0.62058,
+          "within_05_frac": 0.60701,
+          "within_10_frac": 0.74917
+        },
+        "v43_strong_p12_m16": {
+          "n_pairs_in_roi": 28545,
+          "n_valid_pairs": 28545,
+          "median_abs_dw": 0.26882,
+          "mean_abs_dw": 0.45472,
+          "within_05_frac": 0.66148,
+          "within_10_frac": 0.86453
+        }
+      },
+      "note": "Transparent thin-slab s_theta='auto' audit: on this thin 512-slice crushed-core WSM slab z=[10240, 10752), Stage-1 s_theta='auto' selected +1.0 (whereas on the full 18,946-slice PHercParis4 scroll c_harm_ray=-0.5681 selects true CW -1.0); the separate raw_tile_circulation_audit is mixed-sign (-0.0925 at r=300, +0.4832 at r=500). Still wins 13/20 verified patches, -7.8% relative_windings MAE, -26.7% same_windings mean |dW|, and -39.6% matched seam p95.",
+      "raw_tile_circulation_audit": {
+        "radii": [
+          300.0,
+          500.0,
+          800.0,
+          1100.0
+        ],
+        "circulations": [
+          -0.09251467417125259,
+          0.4832148213234295,
+          5.550391451802215,
+          -7.143330387300394
+        ],
+        "coverage_per_radius": [
+          1.0,
+          0.9166666666666666,
+          0.75,
+          0.5138888888888888
+        ],
+        "closed_loops": [
+          true,
+          false,
+          false,
+          false
+        ],
+        "median_circulation": -0.09251467417125259,
+        "median_closed_circulation": -0.09251467417125259,
+        "coverage_frac": 0.7951388888888888
+      }
+    },
+    "PHerc0332": {
+      "scroll": "PHerc0332",
+      "transfer_status": "BLIND_OUT_OF_SCROLL_ZERO_RETUNING",
+      "gt_label": "slice_lines_filtered_step8",
+      "roi_zyx": [
+        2368,
+        4000,
+        1024,
+        3136,
+        640,
+        3392
+      ],
+      "grid_shape_zyx": [
+        816,
+        1056,
+        1376
+      ],
+      "z_vis": 3136,
+      "s_theta_expected": 1.0,
+      "s_theta_used": 1.0,
+      "n_tiles": 1773,
+      "n_gt_items": 40,
+      "wsm_rays": 1364731,
+      "wsm_crossings": 6869363,
+      "sync_s": 83.22,
+      "fuse_s": 749.52,
+      "global_p0_segments": {
+        "n_segments": 40,
+        "total_pts": 114270,
+        "seg_std": 0.8423,
+        "seg_mean_std": 0.8212,
+        "seg_acc05": 0.4547,
+        "seg_acc025": 0.2409,
+        "seg_med_p5p95": 2.7538
+      },
+      "paired_vs_upstream_drop_cut": {
+        "n_paired": 40,
+        "total_pts": 114270,
+        "upstream": {
+          "n_segments": 40,
+          "total_pts": 114270,
+          "seg_std": 1.0758,
+          "seg_mean_std": 1.0918,
+          "seg_acc05": 0.4054,
+          "seg_acc025": 0.2228,
+          "seg_med_p5p95": 3.5269
+        },
+        "candidate": {
+          "n_segments": 40,
+          "total_pts": 114270,
+          "seg_std": 0.9583,
+          "seg_mean_std": 0.9618,
+          "seg_acc05": 0.4255,
+          "seg_acc025": 0.2407,
+          "seg_med_p5p95": 3.1115
+        },
+        "b_better_count": 40,
+        "median_delta_std": -0.1276,
+        "mean_delta_std": -0.1299,
+        "bootstrap_ci95_median_delta": [
+          -0.1514,
+          -0.1103
+        ]
+      },
+      "matched_mid_z_seam": {
+        "n_valid": 931134,
+        "upstream_p95": 0.02372182346880436,
+        "candidate_p95": 0.019127722829580307,
+        "relative_change_pct": -19.366557740662614
+      },
+      "cross_chunk_p95": {
+        "z": {
+          "n": 11595464,
+          "edge_p95": 0.00259,
+          "left_p95": 0.002496,
+          "right_p95": 0.00252
+        },
+        "y": {
+          "n": 2933974,
+          "edge_p95": 0.008073,
+          "left_p95": 0.007544,
+          "right_p95": 0.007864
+        },
+        "x": {
+          "n": 3011014,
+          "edge_p95": 0.006813,
+          "left_p95": 0.00668,
+          "right_p95": 0.006339
+        }
+      },
+      "heldout_rays_k1": {
+        "n_pairs": 80000,
+        "origin_slope": 1.0008,
+        "ratio_median": 0.9957,
+        "ratio_iqr": [
+          0.9697,
+          1.0257
+        ],
+        "mae": 0.047,
+        "med_ae": 0.0284,
+        "acc_025w": 0.9825,
+        "acc_050w": 0.9988
+      },
+      "theta0_seam_audit": {
+        "upstream_drop_cut": {
+          "n_probed": 240,
+          "n_foreground": 217,
+          "n_valid": 217,
+          "jump_median": -0.0326,
+          "jump_iqr": [
+            -0.1484,
+            0.0684
+          ],
+          "jump_min_max": [
+            -0.6189,
+            1.0699
+          ],
+          "phase_seam_mismatch_median_wraps": 0.1067,
+          "phase_seam_mismatch_p90_wraps": 0.3155
+        },
+        "v43_strong_p12_m16": {
+          "n_probed": 240,
+          "n_foreground": 217,
+          "n_valid": 217,
+          "jump_median": -0.0328,
+          "jump_iqr": [
+            -0.1301,
+            0.0547
+          ],
+          "jump_min_max": [
+            -0.6089,
+            0.9994
+          ],
+          "phase_seam_mismatch_median_wraps": 0.0991,
+          "phase_seam_mismatch_p90_wraps": 0.3079
+        }
+      },
+      "note": "Auto chirality accurately detected ACW s_theta=+1.0. Wins 40/40 (100%) official filtered human slice_lines vs upstream drop_cut. Note: global P0 alone scores 0.8423 w (45.47%) on these thick slice_lines before high-frequency tile fusion.",
+      "upstream_drop_cut_raw_segments": {
+        "n_segments": 40,
+        "total_pts": 116767,
+        "seg_std": 1.3226,
+        "seg_mean_std": 1.3384,
+        "seg_acc05": 0.2878,
+        "seg_acc025": 0.1546,
+        "seg_med_p5p95": 4.448
+      }
+    }
+  },
+  "downstream_pherc0332_fit_spiral_and_32um_ink": {
+    "protocol": {
+      "scroll": "PHerc0332",
+      "roi_z": [
+        2368,
+        4000
+      ],
+      "upstream_trainer": "Unmodified ScrollPrize/villa/spiral-fitting/fit_spiral.py (4,000 steps, L2, outer_shell tagged spiral-outer-shell, zero human labels)",
+      "supervision_mode": "Pure WSM v3 rays (48k rel + 48k density) vs +16k local / +16k global dense field pairs via scripts/run_fit_with_windsync.py",
+      "upstream_drop_cut_representation": "Raw stitched scalar chart stored as u_tilde with s_theta=0.0 so predict_relative(p1,p2) evaluates exact upstream phi(p2)-phi(p1) with zero artificial -x branch cut.",
+      "ink_scorer": "Unmodified ScrollPrize/villa/spiral-fitting/get_ink_metrics.py --model scrollprize/ink-coverage-32um (3-fold nnU-Net ensemble, --procs 2 --sequential-folds on Tesla T4) over windings 16..36 (488 px tall at 32 um).",
+      "seeds": [
+        0,
+        1
+      ],
+      "hardware": "Free Colab NVIDIA Tesla T4 (0 paid CU)"
+    },
+    "arm_means": {
+      "vanilla_wsm": {
+        "n_seeds": 2,
+        "f05_mean": 0.188412,
+        "f05_cens_mean": 0.046533,
+        "f025_mean": 0.095477,
+        "med_abs_mean": 1.422075,
+        "jumps_per_1k_mean": 2.6482,
+        "dr_per_winding_vx_mean": 19.5869,
+        "surface_area_cm2_mean": 103.0556,
+        "ink_area_cm2_mean": 0.461722,
+        "fg_fraction_mean": 0.00448,
+        "line_score_mean": 0.7066,
+        "col_score_mean": 0.0911
+      },
+      "upstream_drop_cut": {
+        "n_seeds": 2,
+        "f05_mean": 0.159244,
+        "f05_cens_mean": 0.043667,
+        "f025_mean": 0.079825,
+        "med_abs_mean": 1.512135,
+        "jumps_per_1k_mean": 6.647,
+        "dr_per_winding_vx_mean": 20.3575,
+        "surface_area_cm2_mean": 111.2584,
+        "ink_area_cm2_mean": 0.618322,
+        "fg_fraction_mean": 0.005556,
+        "line_score_mean": 0.7519,
+        "col_score_mean": 0.1033
+      },
+      "v43_strong_p12": {
+        "n_seeds": 2,
+        "f05_mean": 0.195256,
+        "f05_cens_mean": 0.049826,
+        "f025_mean": 0.0986,
+        "med_abs_mean": 1.339259,
+        "jumps_per_1k_mean": 6.8515,
+        "dr_per_winding_vx_mean": 20.4138,
+        "surface_area_cm2_mean": 118.5842,
+        "ink_area_cm2_mean": 0.403169,
+        "fg_fraction_mean": 0.0034,
+        "line_score_mean": 0.7264,
+        "col_score_mean": 0.1009
+      }
+    },
+    "runs": [
+      {
+        "arm": "vanilla_wsm",
+        "seed": 0,
+        "steps": 4000,
+        "dr_per_winding_vx": 19.588611602783203,
+        "slice_lines_all": {
+          "f05": 0.19062083666400212,
+          "f05_cens": 0.047022788371160584,
+          "f025": 0.09640287769784173,
+          "med_abs": 1.4163823039503356,
+          "jumps_per_1k": 2.7711164401811885
+        },
+        "surface_32um": {
+          "windings": [
+            16,
+            36
+          ],
+          "z_range": [
+            2368.0,
+            4000.0
+          ],
+          "strip_shape_hw": [
+            488,
+            20639
+          ],
+          "surface_area_cm2": 103.13555968,
+          "hr_crop_shape_hw": [
+            512,
+            22066
+          ]
+        },
+        "dataset001_ink_32um": {
+          "model": "scrollprize/ink-coverage-32um",
+          "folds": [
+            0,
+            1,
+            2
+          ],
+          "total_fg_area_cm2": 0.48623616000000003,
+          "total_fg_pixels": 47484,
+          "fg_fraction": 0.004714534555381782,
+          "line_score": 0.6796670148215395,
+          "line_median_pitch_px": 111,
+          "col_score": 0.08870255543202886,
+          "col_count": 26
+        }
+      },
+      {
+        "arm": "vanilla_wsm",
+        "seed": 1,
+        "steps": 4000,
+        "dr_per_winding_vx": 19.58514976501465,
+        "slice_lines_all": {
+          "f05": 0.1862041467304625,
+          "f05_cens": 0.04604342081911936,
+          "f025": 0.09455077086656034,
+          "med_abs": 1.427767213576999,
+          "jumps_per_1k": 2.525252525252525
+        },
+        "surface_32um": {
+          "windings": [
+            16,
+            36
+          ],
+          "z_range": [
+            2368.0,
+            4000.0
+          ],
+          "strip_shape_hw": [
+            488,
+            20607
+          ],
+          "surface_area_cm2": 102.97565184
+        },
+        "dataset001_ink_32um": {
+          "model": "scrollprize/ink-coverage-32um",
+          "folds": [
+            0,
+            1,
+            2
+          ],
+          "total_fg_area_cm2": 0.43720704,
+          "total_fg_pixels": 42696,
+          "fg_fraction": 0.004245732191909959,
+          "line_score": 0.733564527669366,
+          "line_median_pitch_px": 109,
+          "col_score": 0.0934712379965244,
+          "col_count": 27
+        }
+      },
+      {
+        "arm": "upstream_drop_cut",
+        "seed": 0,
+        "steps": 4000,
+        "dr_per_winding_vx": 20.361764907836914,
+        "slice_lines_all": {
+          "f05": 0.15992174794352654,
+          "f05_cens": 0.044597374769125606,
+          "f025": 0.0805619063332312,
+          "med_abs": 1.49584249934194,
+          "jumps_per_1k": 5.538925684116247
+        },
+        "surface_32um": {
+          "windings": [
+            16,
+            36
+          ],
+          "z_range": [
+            2368.0,
+            4000.0
+          ],
+          "strip_shape_hw": [
+            488,
+            22333
+          ],
+          "surface_area_cm2": 111.60068096,
+          "hr_crop_shape_hw": [
+            512,
+            23735
+          ]
+        },
+        "dataset001_ink_32um": {
+          "model": "scrollprize/ink-coverage-32um",
+          "folds": [
+            0,
+            1,
+            2
+          ],
+          "total_fg_area_cm2": 0.68729856,
+          "total_fg_pixels": 67119,
+          "fg_fraction": 0.006158551669109815,
+          "line_score": 0.7224051886728897,
+          "line_median_pitch_px": 96,
+          "col_score": 0.12260571400844693,
+          "col_count": 31
+        }
+      },
+      {
+        "arm": "upstream_drop_cut",
+        "seed": 1,
+        "steps": 4000,
+        "train_s": 1048.48,
+        "dr_per_winding_vx": 20.353221893310547,
+        "slice_lines_all": {
+          "f05": 0.15856602853310572,
+          "f05_cens": 0.042737233713906364,
+          "f025": 0.07908791610779173,
+          "med_abs": 1.5284278054695832,
+          "jumps_per_1k": 7.755151810754786
+        },
+        "surface_32um": {
+          "windings": [
+            16,
+            36
+          ],
+          "z_range": [
+            2368.0,
+            4000.0
+          ],
+          "strip_shape_hw": [
+            488,
+            22196
+          ],
+          "surface_area_cm2": 110.91607552
+        },
+        "dataset001_ink_32um": {
+          "model": "scrollprize/ink-coverage-32um",
+          "folds": [
+            0,
+            1,
+            2
+          ],
+          "total_fg_area_cm2": 0.54934528,
+          "total_fg_pixels": 53647,
+          "fg_fraction": 0.004952801272714918,
+          "line_score": 0.7813801823746772,
+          "line_median_pitch_px": 99,
+          "col_score": 0.08399227514614031,
+          "col_count": 29
+        }
+      },
+      {
+        "arm": "v43_strong_p12",
+        "seed": 0,
+        "steps": 4000,
+        "train_s": 1057.93,
+        "dr_per_winding_vx": 20.420631408691406,
+        "slice_lines_all": {
+          "f05": 0.18947286981638126,
+          "f05_cens": 0.04829136513320056,
+          "f025": 0.09549721477202393,
+          "med_abs": 1.357621725440584,
+          "jumps_per_1k": 6.602021869197442
+        },
+        "surface_32um": {
+          "windings": [
+            16,
+            36
+          ],
+          "z_range": [
+            2368.0,
+            4000.0
+          ],
+          "strip_shape_hw": [
+            488,
+            23652
+          ],
+          "surface_area_cm2": 118.19188224,
+          "hr_crop_shape_hw": [
+            512,
+            24562
+          ]
+        },
+        "dataset001_ink_32um": {
+          "model": "scrollprize/ink-coverage-32um",
+          "folds": [
+            0,
+            1,
+            2
+          ],
+          "total_fg_area_cm2": 0.41032704000000003,
+          "total_fg_pixels": 40071,
+          "fg_fraction": 0.0034717023895667505,
+          "line_score": 0.7546752172098146,
+          "line_median_pitch_px": 99,
+          "col_score": 0.13299587489972642,
+          "col_count": 28
+        }
+      },
+      {
+        "arm": "v43_strong_p12",
+        "seed": 1,
+        "steps": 4000,
+        "train_s": 1091.93,
+        "dr_per_winding_vx": 20.406978607177734,
+        "slice_lines_all": {
+          "f05": 0.20103941545744572,
+          "f05_cens": 0.05136092652114185,
+          "f025": 0.10170320057630956,
+          "med_abs": 1.3208960458905565,
+          "jumps_per_1k": 7.100957085520222
+        },
+        "surface_32um": {
+          "windings": [
+            16,
+            36
+          ],
+          "z_range": [
+            2368.0,
+            4000.0
+          ],
+          "strip_shape_hw": [
+            488,
+            23809
+          ],
+          "surface_area_cm2": 118.97643008
+        },
+        "dataset001_ink_32um": {
+          "model": "scrollprize/ink-coverage-32um",
+          "folds": [
+            0,
+            1,
+            2
+          ],
+          "total_fg_area_cm2": 0.39601152,
+          "total_fg_pixels": 38673,
+          "fg_fraction": 0.0033284871611437747,
+          "line_score": 0.6981804208275214,
+          "line_median_pitch_px": 108,
+          "col_score": 0.06882077470526103,
+          "col_count": 33
+        }
+      }
+    ],
+    "honest_tradeoffs": [
+      "Geometric accuracy on 40 human slice_lines (114,270 pts): WindSync v4.3.0 Strong+P12 beats BOTH upstream_drop_cut (f05 +22.6% rel: 0.1592->0.1953, f025 +23.5% rel: 0.0798->0.0986, f05_cens +14.1% rel: 0.0437->0.0498, med_abs -11.4%: 1.5121->1.3393 w) AND vanilla_wsm on 2-seed means (f05 +3.6% rel: 0.1884->0.1953, f05_cens +7.1%: 0.0465->0.0498, f025 +3.3%: 0.0955->0.0986, med_abs -5.8%: 1.4221->1.3393 w; note seed 0 f05/f025 are 0.1895/0.0955 vs vanilla 0.1906/0.0964 while med_abs and f05_cens win on both seeds), while upstream_drop_cut degrades fit_spiral.py below vanilla_wsm.",
+      "Layer-jump trade-off: Adding dense field pairs raises jumps_per_1k from 2.65 (vanilla_wsm) to 6.65 (upstream_drop_cut) and 6.85 (v43_strong_p12) on this 4,000-step thin-slab pure-WSM run.",
+      "Sparse 32um Dataset001_Ink trade-off on thin 488 px PHerc0332 slab: All 3 pure-WSM arms predict sparse (<0.62% fg) ink on this 4,000-step no-fiber slab (0.40-0.62 cm2 over 103-119 cm2). upstream_drop_cut scores higher raw predicted ink area (0.618 cm2, line_score 0.752) than vanilla_wsm (0.462 cm2, line_score 0.707) and v43_strong_p12 (0.403 cm2, line_score 0.726; s0 col_score 0.133 highest single run), alongside per-arm unrolled-area and dr_per_winding differences (upstream_drop_cut 20.36 vx / 111.3 cm2, vanilla_wsm 19.59 vx / 103.1 cm2, v43_strong_p12 20.41 vx / 118.6 cm2) at med_abs ~1.34-1.51 w."
+    ]
+  }
+}

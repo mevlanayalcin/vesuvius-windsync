@@ -1,20 +1,60 @@
 # vesuvius-windsync
 
-**Global 3D Winding Field Solver, CT-Guided SINA (`v4.0.0`), Pure-PyTorch WSM v3 Bridge (`v4.1.0`), and Hodge-Grounded Untwisted Tile Fusion (`v4.2.0`) for Vesuvius Challenge Scroll Unwrapping**
+**Global 3D Winding Field Solver, CT-Guided SINA (`v4.0.0`), Pure-PyTorch WSM v3 Bridge (`v4.1.0`), Hodge-Grounded Untwisted Tile Fusion (`v4.2.0`), and CUDA Screened Poisson + Zero-Jump Cosine Blending (`v4.3.0`) for Vesuvius Challenge Scroll Unwrapping**
 
 `vesuvius-windsync` turns local single-ray crossing probes (`WindingInferenceStore`) or per-tile [`scrollprize/winding_surface_model_v3`](https://huggingface.co/scrollprize/winding_surface_model_v3) predictions into one globally consistent 3D continuous winding field $W(z, y, x) = \tilde{U}(z, y, x) + s_\theta \theta / (2\pi)$ (built from a branch-cut-free untwisted potential $\tilde{U}$ plus exact analytical spiral phase) — no human labels as solver inputs, drop-in compatible with [`ScrollPrize/villa/spiral-fitting`](https://github.com/ScrollPrize/villa/tree/main/spiral-fitting) and VC3D OME-Zarr / `PointCollections`.
 
-### 1. Real-Data Head-to-Head (`v4.2.0`): Hodge-Grounded Untwisted Tile Fusion vs Upstream `ScrollPrize/villa` `tiled_stitch.py`
+### 1. What's New in `v4.3.0`: CUDA GPU Screened Poisson, Zero-Jump Chunk Blending, 4-Scroll Matrix (`96/103` Overall, `59/66` Transfers) & Downstream `fit_spiral.py`
+
+`v4.3.0` extends `v4.2.0` (`a844eadb`, annotated tag `v4.2.0`) with four production upgrades verified across **4 scrolls (1 selection scroll + 3 frozen-preset transfers without retuning: frozen `PHerc0800` plus 2 newly added blind WSM v3 scrolls `PHercParis4` and `PHerc0332`)**, live **NVIDIA Tesla T4 CUDA**, and **unmodified downstream `ScrollPrize/villa/spiral-fitting/fit_spiral.py`** (`286/286` strict `pytest -W error` on both `Zarr 2.18.7` and `Zarr 3.5.0`, `zarr>=2.16,<4`; `chunk_blend_margin=0` bit-identical across `557,032` float64 words in the EPYC float32-tile parity audit):
+
+- **PyTorch CUDA GPU Screened Poisson (`poisson_device="auto"|"cpu"|"cuda"`, `poisson_gpu_dtype="float32"|"float64"`):** On a live NVIDIA Tesla T4 (`15,360 MiB / 15.0 GiB`, [`results/v4/wsm_v43_cuda_gpu_and_seam_benchmark.json`](results/v4/wsm_v43_cuda_gpu_and_seam_benchmark.json)), an isolated `(112, 432, 432)` (`20.9M`-voxel) Screened Poisson solve vs the Colab 2-vCPU float64 CPU baseline runs **`28.8×` faster** in `float32` (`25.54s -> 0.887s`, `566 MiB` VRAM, `max |Δ| = 6.02e-5 w`) and **`16.3×` faster** in `float64` (`1.568s`, `805 MiB` VRAM, `max |Δ| = 7.11e-15 w`) on `PHerc0800`, and **`26.4×` (`19.09s -> 0.723s`, `558 MiB`, `5.96e-5 w`) / `12.7×` (`1.503s`, `797 MiB`, `2.84e-14 w`)** on `PHerc0139`. Full-scroll GPU parity vs 16-core EPYC CPU: on matched `PHerc0800` literal `strong_poisson_preset()` (`(64,256,256), m=16`), EPYC CPU (`312.8s`), T4 `float32` (`753.4s`, `838 MiB` VRAM), and T4 `float64` (`845.7s`, `1,309 MiB` VRAM) agree to all 4 stored decimal places on segment accuracy (`std = 0.1869 w`, `acc@0.5 = 95.24%`) and within `<= 2e-6 w` on cross-chunk Z/Y/X `p95` (`0.003036 / 0.004556 / 0.007416–7`); on matched `c384, m=0` (`PHerc0139` & `PHerc0800`), T4 `float32` agrees with EPYC CPU to 4 decimals on `SEG std` (`0.4112` / `0.1872`) and within `<= 2.4e-6 w` on cross-chunk `p95`. On `PHerc0139`, a low-RAM non-preset T4 overlap run (`chunk_shape=(16,256,256), margin=8`, `242 MiB` VRAM, `616` chunks, chosen to fit the `12.7 GB` Colab host RAM cgroup) scores `std = 0.4112 w, acc@0.5 = 77.76%` with cross-chunk interface `p95` matching its own interior `±1`-voxel controls (`Z: 0.002060` vs `0.002027/0.002007`, `Y: 0.007882` vs `0.007430/0.007229`, `X: 0.005506` vs `0.005451/0.005399` across `28.8M` interface samples). *(Host-accumulation note: full-scroll fusion wall time [`fuse_s`, excluding `sync_s`/`global_p0_s`] on a 2-vCPU Colab VM is CPU tile-accumulation bound across `267s–1,818s` [`267.1s` `0800 c384 m0 f32`, `459.1s` `0139 c384 m0 f32`, `753.4s` `0800 preset f32`, `845.7s` `0800 preset f64`, `1,818.3s` `0139 cz=16 m8 f32`]; on a 16-core EPYC host, full-scroll CPU streaming is faster across `208s–429s` [`207.7s` `0800 c384 m0` to `429.1s` `0139 native_preset_m16`].)*
+- **Zero-Jump Overlapping Cosine Chunk Blending (`chunk_blend_margin=16`):** Solves each Poisson chunk with an extended halo and blends the untwisted potential $\tilde{U}$ across chunk interfaces using complementary raised-cosine weights before restoring $s_\theta \theta / (2\pi)$. Drops cross-chunk interface `p95` onto the interior `±1`-voxel noise floor: **`-66.7% / -59.9% / -67.2%`** (Z/Y/X on `PHerc0139`), **`-50.6% / -43.0% / -20.5%`** (Z/Y/X on `PHerc0800`), and `<= 0.00037 w` above the interior control mean (max single-side gap `0.00053 w` on `PHerc0332` Y lower control) across `40M` boundary samples on blind `PHercParis4` and `PHerc0332`.
+- **One-Line Presets & Zarr 2/3 Support:** `WSMSyncConfig.strong_preset()` + `WSMFusionConfig.strong_poisson_preset()` expose the frozen cross-scroll configuration in two calls with `zarr>=2.16,<4`.
+- **4-Scroll Frozen-Preset Matrix (`96/103` Overall Paired Wins, `59/66` Out-of-Scroll Transfers, Zero Retuning — [`results/v4/wsm_v43_blind_4scroll_and_ink_benchmark.json`](results/v4/wsm_v43_blind_4scroll_and_ink_benchmark.json)):**
+  *(For direct `v4.2.0` parity, `PHerc0139` and `PHerc0800` main table cells report `chunk_shape=(64,384,384), poisson_tol=1e-4, margin=16`; literal `(64,256,256)` preset scores are shown in parentheses and recorded under `native_preset_m16`. `PHerc0800` appeared in `v4.2.0` ablations and is evaluated frozen; `PHercParis4` and `PHerc0332` are newly added blind WSM v3 transfers.)*
+
+| Scroll & Transfer Role | Chirality & GT | Upstream `drop_cut` (`SEG std` / `acc@0.5`) | `v4.3.0 Strong+P12 m=16` (`SEG std` / `acc@0.5`) | Paired Wins vs Upstream | Matched Mid-Z Seam `p95` Δ | Additional Human Metrics |
+| --- | --- | ---: | ---: | :---: | ---: | --- |
+| **`PHerc0139`** (Selection, `859` tiles) | ACW (`+1`, auto), `37` `.tifxyz` | `0.5375 w` / `70.88%` | **`0.4112 w` / `77.75%`** *(unr `77.77%`; nat c256 `0.4112 / 77.75%`)* | **`37/37` (100%)** | **`-10.9%`** (`0.0154 → 0.0138`) | Cross-chunk Z/Y/X `-66.7%/-59.9%/-67.2%` |
+| **`PHerc0800`** (Frozen transfer, `600` fg tiles / `604` cached) | CW (`-1`, auto), `6` `.tifxyz` | `0.1932 w` / `94.90%` | **`0.1872 w` / `95.25%`** *(nat c256 `0.1869 / 95.24%`)* | **`6/6` (100%)** | **`-29.2%`** (`0.0177 → 0.0125`) | Cross-chunk Z/Y/X `-50.6%/-43.0%/-20.5%` |
+| **`PHercParis4`** (New blind transfer, `2,338` tiles, `z=[10240,10752)`) | CW (`-1`, explicit*), `20` patches | `0.2863 w` / `81.41%` | **`0.2805 w` / `83.41%`** | **`13/20` (65%)** | **`-39.6%`** (`0.0399 → 0.0241`) | `451` rel-w MAE `0.4165→0.3804` (`-8.7%`, `97.1%` ≤1w); `28.5k` same-w ≤1w `74.9%→85.2%` (`+10.3 pp`) |
+| **`PHerc0332`** (New blind transfer, `1,773` tiles, `z=[2368,4000)`) | ACW (`+1`, auto), `40` `slice_lines` | `1.0758 w` / `40.54%` *(raw `1.3226`)* | **`0.9583 w` / `42.55%`** | **`40/40` (100%)** | **`-19.4%`** (`0.0237 → 0.0191`) | `med Δ = -0.1276 w`, CI `[-0.1514, -0.1103]`; Global P0 alone `0.8423 w` (`45.47%`) |
+
+*\*`PHercParis4` thin-slab chirality audit:* On the full `18,946`-slice `PHercParis4` scroll, Stage-1 `c_harm_ray = -0.5681 < 0` detects CW `s_theta = -1.0`. On this thin `512`-slice crushed-core WSM slab (`z=[10240, 10752)`), Stage-1 `s_theta="auto"` selected `+1.0`, while the separate `raw_tile_circulation_audit` (recorded in the JSON) is mixed-sign (`-0.0925` at `r=300`, `+0.4832` at `r=500`). Both explicit CW `s_theta=-1.0` (table above) and thin-slab `auto=+1.0` (`std=0.2759`, `13/20` wins, `rel-w MAE 0.3839`, `same-w ≤1w 86.5%`, `-39.6%` seam) are recorded side-by-side in `results/v4/wsm_v43_blind_4scroll_and_ink_benchmark.json`.
+
+- **Downstream Unmodified `ScrollPrize/villa/spiral-fitting/fit_spiral.py` Head-to-Head on Blind `PHerc0332` (`z=[2368, 4000)`, `3 arms × 2 seeds`, `4,000` steps, zero human labels):**
+
+| Downstream Arm (`2 seeds: s0, s1`, unmodified `fit_spiral.py`) | `slice_lines` `f05` ↑ | `f05_cens` ↑ | `f025` ↑ | `med_abs` ↓ | `jumps/1k` ↓ | Unrolled Area (`w16..36`) | `32 µm` `Dataset001_Ink` (`cm²` / `line` / `col`) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `upstream_drop_cut` (Villa `tiled_stitch.py`, `s_theta=0` raw chart) | `0.1592` (`0.1599 / 0.1586`) | `0.0437` | `0.0798` | `1.5121 w` | `6.65` | `111.26 cm²` | **`0.6183 cm²`** / `0.752` / `0.103` |
+| `vanilla_wsm` (Pure WSM v3 rays, unmodified `fit_spiral.py`) | `0.1884` (`0.1906 / 0.1862`) | `0.0465` | `0.0955` | `1.4221 w` | **`2.65`** | `103.06 cm²` | `0.4617 cm²` / `0.707` / `0.091` |
+| **`v43_strong_p12` (WindSync `v4.3.0` Strong+P12 `m=16`)** | **`0.1953`** (`0.1895 / 0.2010`) | **`0.0498`** | **`0.0986`** | **`1.3393 w`** | `6.85` | **`118.58 cm²`** | `0.4032 cm²` / `0.726` / `0.101` *(s0 `0.133`)* |
+
+- **Limitations & Explicit Trade-Offs:**
+  - *Downstream `PHerc0332` accuracy vs trade-offs:* Supervising unmodified `fit_spiral.py` with `upstream_drop_cut` *degrades* geometric accuracy below pure-ray `vanilla_wsm` (`f05 -15.5%`, `med_abs +6.3%`), whereas **`WindSync v4.3.0 Strong+P12`** beats **both** `upstream_drop_cut` (`f05 +22.6%`, `f025 +23.5%`, `f05_cens +14.1%`, `med_abs -11.4%`) and `vanilla_wsm` on 2-seed means (`f05 +3.6%`, `f05_cens +7.1%`, `f025 +3.3%`, `med_abs -5.8%`; note seed `s0` `f05/f025` is `0.1895 / 0.0955` vs `vanilla` `0.1906 / 0.0964`, while `med_abs` and `f05_cens` beat `vanilla` on both seeds). Two explicit trade-offs remain on this 4,000-step thin-slab (`488 px`-tall, 0-fiber) run: (i) dense field supervision raises `jumps/1k` from `2.65` (`vanilla_wsm`) to `6.65–6.85`, and (ii) all pure-WSM arms yield sparse (`<0.62%` foreground) `32 µm` `Dataset001_Ink` predictions where `upstream_drop_cut` predicts higher raw ink area (`0.618 cm²`) than `vanilla_wsm` (`0.462 cm²`) and `v4.3.0` (`0.403 cm²`), alongside per-arm unrolled-area and `dr_per_winding` differences (`upstream_drop_cut` `20.36 vx` / `111.3 cm²`, `vanilla_wsm` `19.59 vx` / `103.1 cm²`, `v4.3.0` `20.41 vx` / `118.6 cm²`) at `med_abs ~1.34–1.51 w`.
+  - *`margin=16` compute & RAM overhead:* Eliminating chunk-boundary seams adds `+61%` EPYC stream time (`236.7s -> 380.3s`) and `+75%` peak RSS (`18.2 -> 31.7 GiB`, `18,593 -> 32,469 MiB`) on `PHerc0139`, and `+49%` stream time / `+45%` peak RSS on `PHerc0800`, while leaving `SEG std` unchanged (`0.4112` / `0.1872`).
+  - *`PHercParis4` paired CI & Global P0:* On `PHercParis4`'s 20 patches, the paired `std` CI `[-0.1163, +0.0179]` crosses zero, `acc@0.25` shifts slightly (`0.6434 -> 0.6384`), and `global P0` alone achieves higher `acc@0.5` (`86.51%` vs `83.41%`) despite higher `SEG std` (`0.3297` vs `0.2805 w`).
+
+| Blind Out-of-Scroll Transfers (`PHercParis4` CW `z=10343` & `PHerc0332` ACW `z=3136`): CT, Upstream `drop_cut` vs `v4.3.0` `cos(2πW)` & Signed Seam Reduction (`-39.6%` / `-19.4%`) |
+| :---: |
+| ![v4.3 Blind PHercParis4 and PHerc0332 Plates](assets/v43_blind_paris4_and_pherc0332_plates.png) |
+
+| `v4.3.0` Summary: Live Tesla T4 CUDA Speedup (`26.4×–28.8×` f32 / `12.7×–16.3×` f64), Zero-Jump Chunk Blending (`-20.5%` to `-67.2%` Z/Y/X), 4-Scroll Matrix (`96/103` Wins) & Blind `PHerc0332` `fit_spiral.py` |
+| :---: |
+| ![v4.3 CUDA Seam and 4-Scroll Summary](assets/v43_cuda_seam_and_4scroll_summary.png) |
+
+### 2. Two-Scroll Real-Data Ablations (`v4.2.0`): Hodge-Grounded Untwisted Tile Fusion vs Upstream `ScrollPrize/villa` `tiled_stitch.py`
 
 `v4.2.0` introduces **Hodge-Grounded Untwisted Tile Synchronization & Streaming Zarr Fusion** (`vesuvius_windsync/wsm_sync.py`, `vesuvius_windsync/wsm_fusion.py`), `aniso_v4.py` P0 global solver fixes (`min_spacing`/`max_spacing`/`min_abs_trend` propagation, opt-in `eps_fill_mode="support_aware"`, `skip_coarser_refine_levels=True`), and direct VC3D / `fit_spiral.py` handoff (`windsync import-fused`, `WindingField.from_fused_zarr`). Each non-umbilicus tile's azimuth is lifted into a shared canonical untwisted potential $\psi_t = \sigma_t \phi_t - s_\theta \tilde{\theta}_t / (2\pi)$ (excluding umbilicus-enclosing tiles from ground votes, lifted offsets, anchors, and fusion so no $2\pi$ cut leaks into the offset solve or fused gradients), grounded to WindSync's global Hodge potential, and fused in bounded-memory chunks with optional screened Poisson seam polish.
 
-**Single-preset cross-scroll result (`43/43` paired segment wins across BOTH scrolls):** Anchoring to `v4.2`'s support-aware P0 global field (`anchor_sigma=0.002`, `60` IRLS passes, `enable_octant_split=False`) + screened Poisson polish (`screening_length_cells=12`, `halo_cells=24`, `60` CG) — selected on `PHerc0139` and evaluated **frozen/blind (zero retuning)** on `PHerc0800` — beats upstream `ScrollPrize/villa` `tiled_stitch.py` on **every evaluated public `.tifxyz` segment on both scrolls** (`results/v4/wsm_v42_two_scroll_benchmark.json`, fully standalone via `scripts/benchmark_wsm_v42_two_scrolls.py` and `scripts/render_v42_plates.py`):
+**Single-preset cross-scroll result (`43/43` paired segment wins across BOTH scrolls):** Anchoring to `v4.2`'s support-aware P0 global field (`anchor_sigma=0.002`, `60` IRLS passes, `enable_octant_split=False`) + screened Poisson polish (`screening_length_cells=12`, `halo_cells=24`, `60` CG) — selected on `PHerc0139` and evaluated **frozen (zero retuning)** on `PHerc0800` — beats upstream `ScrollPrize/villa` `tiled_stitch.py` on **every evaluated public `.tifxyz` segment on both scrolls** (`results/v4/wsm_v42_two_scroll_benchmark.json`, fully standalone via `scripts/benchmark_wsm_v42_two_scrolls.py` and `scripts/render_v42_plates.py`):
 - **`PHerc0139` (Full 360°, `859` tiles, `37` segs, `201,762` exact matched pts):** `0.5375 -> 0.4112 w` (**`-23.5%`**, `3.83×` lower than `v4.0 HF`), `acc@0.5w 70.88% -> 77.78%` (`+6.90 pp`), **`37/37` wins** (med `Δ = -0.1123 w`, 95% CI `[-0.1299, -0.0932]`), shared-foreground `mid-z` seam `p95` `0.01544 -> 0.01377` (`-10.8%`). On the stricter `199,148`-pt tile-only support mask (zero fallback corners), it still wins **`37/37`** (`0.4112` vs `0.5375 w`, `77.96%` vs `71.12%`).
-- **`PHerc0800` (Blind out-of-scroll transfer, `600` tiles, `6` segs, `16,873` matched pts):** `0.1932 -> 0.1872 w` (`-3.1%` vs `drop_cut`, `-1.7%` vs best upstream `integer_shift_cut` `0.1904 w`, `8.43×` lower than `v4.0 HF`), mean std `0.2207 -> 0.2092 w` (`-5.2%`), `acc@0.5w 94.90% -> 95.26%`, **`6/6` (`100%`) paired wins** (med `Δ = -0.0109 w`, 95% CI **`[-0.0190, -0.0048]`**), shared-foreground `mid-z` seam `p95` `0.01765 -> 0.01246` (**`-29.4%`**), with **zero octant splits**.
+- **`PHerc0800` (Frozen out-of-scroll transfer, zero retuning, `600` tiles, `6` segs, `16,873` matched pts):** `0.1932 -> 0.1872 w` (`-3.1%` vs `drop_cut`, `-1.7%` vs best upstream `integer_shift_cut` `0.1904 w`, `8.43×` lower than `v4.0 HF`), mean std `0.2207 -> 0.2092 w` (`-5.2%`), `acc@0.5w 94.90% -> 95.26%`, **`6/6` (`100%`) paired wins** (med `Δ = -0.0109 w`, 95% CI **`[-0.0190, -0.0048]`**), shared-foreground `mid-z` seam `p95` `0.01765 -> 0.01246` (**`-29.4%`**), with **zero octant splits**.
 
 *(All results below come from the final standalone `248/248`-test release code on a 16-core EPYC CPU with matched finite-point segment evaluation, shared 6-neighbor foreground seam stencils [`771,719` voxels on `PHerc0800`, `2,531,576` on `PHerc0139`], true `k=1` + `k=5` pooled rays, foreground-masked `theta0_seam_audit`, exact `vertex: index * 4` HF L2 sampling, and post-guard `z2_stats` verified sign-identical [`diffs_all = 0`] on both scrolls.)*
 
-| `PHerc0800` (Blind Transfer, `600` WSM v3 `192³` tiles, `6/6` `.tifxyz` segs, `16,873` pts): Upstream `drop_cut` (`0.1932 w`) vs `v4.2.0` Strong Hodge + Poisson `l=12` (`0.1872 w`, `95.26%`, `6/6` wins, `-29.4%` matched seam) |
+| `PHerc0800` (Frozen Transfer, `600` WSM v3 `192³` tiles, `6/6` `.tifxyz` segs, `16,873` pts): Upstream `drop_cut` (`0.1932 w`) vs `v4.2.0` Strong Hodge + Poisson `l=12` (`0.1872 w`, `95.26%`, `6/6` wins, `-29.4%` matched seam) |
 | :---: |
 | ![v4.2 PHerc0800 Real-Data Head-to-Head](assets/v42_pherc0800_head_to_head.png) |
 
@@ -35,7 +75,7 @@
 | | `v4.2.0` Hodge-Grounded (`v4.1` anchor, `σ=0.20`, `split=0`, default) | `0.2390 w` | `93.69%` | `0.9998` (`0.0218`) | `0.02460` (`0.11568`) | `0/6` paired (`med +0.0456 w`); conservative library default |
 | | `v4.2.0` Hodge-Grounded + Octant (`550` split) + Poisson (`l=8`) | `0.1876 w` | `95.01%` | `0.9980` (`0.0345`) | **`0.01217`** (`0.01136`) | `2/6` paired (`med +0.0075 w`, CI `[-0.0056, +0.0177]`, `-31.1%` seam) |
 | | `v4.2.0` Strong Hodge (`P0, σ=0.002, 60 iters, split=0`, plain) | `0.2159 w` | `94.17%` | `1.0025` (`0.0225`) | `0.02619` (`0.15027`) | `2/6` paired (`med +0.0103 w`); `sync 27.5s, fuse 17.6s` |
-| | **`v4.2.0` Strong Hodge + Screened Poisson (`l=12`, BLIND TRANSFER)** | **`0.1872 w`** | **`95.26%`** | **`1.0017`** (`0.0301`) | **`0.01246`** (`0.01255`) | **`6/6` (`100%`) wins, `med Δ = -0.0109 w`, 95% CI `[-0.0190, -0.0048]`, mean `0.2092 w` (`-5.2%`), `-29.4%` matched seam, `0` splits (`sync 27.5s, fuse 145.2s`)** |
+| | **`v4.2.0` Strong Hodge + Screened Poisson (`l=12`, FROZEN TRANSFER)** | **`0.1872 w`** | **`95.26%`** | **`1.0017`** (`0.0301`) | **`0.01246`** (`0.01255`) | **`6/6` (`100%`) wins, `med Δ = -0.0109 w`, 95% CI `[-0.0190, -0.0048]`, mean `0.2092 w` (`-5.2%`), `-29.4%` matched seam, `0` splits (`sync 27.5s, fuse 145.2s`)** |
 | **`PHerc0139`** (Full 360°, `859` tiles, `37` segs, `201,762` matched pts, ACW `s_theta=+1.0`) | Published `v4.0.0` HF L2 (old rays) | `1.5756 w` | `29.69%` | `0.9506` | — | `3.83×` higher std than `v4.2.0` Strong+P12 |
 | | Upstream `villa` `tiled_stitch.py` (`drop_cut` raw / unw, `17.6s` EPYC) | `0.6093` / `0.5375 w` | `57.59%` / `70.88%` | `0.9995` (`0.0232`) | `0.01544` *(own `0.01843`)* | Reference (`mean 0.5250 w`); raw field suffers `θ=0` cut seam |
 | | Upstream `villa` `tiled_stitch.py` (`no_cut` raw / `int_shift` unw) | `0.5799` / `0.5365 w` | `69.50%` / `70.93%` | `0.9996` / `0.9995` | `0.01741` / `0.01854` *(own)* | Best upstream unwrapped (`0.5365 w`, `17.3s` EPYC; `no_cut` unw `0.6322 w`) |
@@ -49,7 +89,7 @@
 
 *(Notes: `k=1` Ray `slope` for `v4.1.0` is strictly disjoint 50/50 ray-split held-out `slope` [`heldout_50pct_rays`]; other rows evaluate up to `80,000` adjacent `k=1` pairs from the seed-42 split (`pooled_k1_k5` evaluates `120,000` true `k=1` + `k=5` pairs, `slope = 1.0018` on `PHerc0800` and `1.0004` on `PHerc0139` for Strong+P12). `raw_tile_circulation_audit` measures `+1.041` and `+1.564` wraps on `100%`-closed `PHerc0139` loops at `r=300, 500` matching `s_theta = +1.0` ACW; partial arcs on `PHerc0800` [`39%–78%` coverage] do not close around the umbilicus. Post-guard `estimate_tile_signs` invariance was verified identically on both scrolls: `PHerc0800` `overlaps 5888 -> 5888`, `ground_edges 597 -> 581` / `600 -> 584`, `diffs_all = 0`; `PHerc0139` `overlaps 6825 -> 6825`, `ground_edges 856 -> 850` / `858 -> 852`, `diffs_all = 0`.)*
 
-### 2. Earlier Multi-Scroll Real-Data Showcase (`PHercParis4`, `PHerc0332`, `PHerc0139`, `PHerc0800`)
+### 3. Earlier Multi-Scroll Real-Data Showcase (`PHercParis4`, `PHerc0332`, `PHerc0139`, `PHerc0800`)
 
 | `PHercParis4`: CT XY (`z=10343`, 635 in-frame human `same_windings`, `±30` slices), `9.6 µm` Papyrus Fibers & `32 µm` Ink (`Fibers+Raw` vs `Fibers+v4.0`) |
 | :---: |
@@ -61,7 +101,7 @@
 
 *(Generated by `scripts/generate_v4_real_data_showcase.py` directly from unmodified `ScrollPrize/villa/spiral-fitting` checkpoints, real CT OME-Zarr slices, symmetrically selected shared pixel-coordinate windows on independent per-arm `9.6 µm` fiber and `32 µm` `Dataset001_Ink` unrolls [no guaranteed 1:1 anatomical registration across differing unroll widths], and public reference `.tifxyz` segments; metrics match committed `results/` JSONs.)*
 
-### 3. Quantitative Comparison vs Existing `ScrollPrize/villa` Baselines
+### 4. Quantitative Comparison vs Existing `ScrollPrize/villa` Baselines
 
 **A. Downstream `fit_spiral.py` on `PHercParis4` (3 paired seeds, `z=[8500, 17000)`, unmodified `ScrollPrize/villa/spiral-fitting`):**
 
@@ -77,13 +117,13 @@
 
 | Scroll & Eval Truth | `s_theta` (`--spiral-sense auto`) | `v4.0` Baseline (Before) ↓ | Mode A: Old Rays + WSM `Q` Normals ↓ | Pure WSM v3 + `Aniso-CG` (`β=25, λ=1.0`, Zero Old Store) ↓ | Regime Verdict |
 | --- | :---: | ---: | ---: | ---: | --- |
-| **`PHerc0800`** (6 `.tifxyz` segs, rank-1 old store) | **`-1.0`** (`CW`, `c_harm < 0`) | `2.3289 w` (`27.64%`) | `1.4390 w` (`-38.2%`, `37.78%`) | **`0.4239 w` (`-81.8%`, `77.40%`)** *(snapshot `58e98823`; `v4.2` Strong+P12 blind transfer: `0.1872 w` / `95.26%`, `6/6` wins)* | **Pure WSM v3 + `v4.2` Strong+P12 wins `6/6` segs & `-29.4%` seam** |
+| **`PHerc0800`** (6 `.tifxyz` segs, rank-1 old store) | **`-1.0`** (`CW`, `c_harm < 0`) | `2.3289 w` (`27.64%`) | `1.4390 w` (`-38.2%`, `37.78%`) | **`0.4239 w` (`-81.8%`, `77.40%`)** *(snapshot `58e98823`; `v4.2` Strong+P12 frozen transfer: `0.1872 w` / `95.26%`, `6/6` wins)* | **Pure WSM v3 + `v4.2` Strong+P12 wins `6/6` segs & `-29.4%` seam** |
 | **`PHerc0139`** (16 `.tifxyz` segs, rank-1 old store) | **`+1.0`** (`ACW`, `c_harm > 0`) | `1.6249 w` (`22.85%`) | `1.2984 w` (`-20.1%`, `36.38%`) | **`0.7101 w` (`-56.3%`, `52.43%`)** *(snapshot `58e98823`; `v4.2` full-360° 37-seg Strong+P12: `0.4112 w` / `77.78%`, `37/37` wins)* | **Pure WSM v3 + `v4.2` Strong+P12 wins `37/37` segs & `-10.8%` seam** |
 | **`PHerc0332`** (51 `slice_lines`, full-rank `winding_inference_v2`) | **`+1.0`** (`ACW`, `c_harm > 0`) | `1.0222 w` (`44.36%`) | **`0.9414 w` (`-7.9%`, `48.23%`)** *(`7dd95f9f`: `0.9363 w`, `-8.4%`)* | **`1.2413 w` (`+21.4%`, `36.65%`)** *(`7dd95f9f`: `1.2432 w`, `36.06%`)* | **Negative result for Pure WSM (`1.2413` vs `1.0222`); use Mode A1 drop-in normals** |
 
 *`s_theta` selection rule (`--spiral-sense auto`):* Estimate Stage-1 Helmholtz-Hodge harmonic loop circulation `c_harm_ray` directly from raw ray crossings (`|c_harm_ray| >= 0.25`): select **`s_theta = -1.0` (`CW`, `dr/dθ > 0`)** when `c_harm_ray < 0` (`PHercParis4`, `PHerc0800`), **`s_theta = +1.0` (`ACW`, reflected `x -> -x`)** when `c_harm_ray > 0` (`PHerc0332`, `PHerc0139`, `PHerc0211`, `PHerc0826`), or `0.0` only when branch-cut-free.
 
-### 4. Quick Run & Public Data
+### 5. Quick Run & Public Data
 
 ```bash
 pip install torch --index-url https://download.pytorch.org/whl/cpu && pip install -e ".[dev]"
@@ -113,6 +153,29 @@ stats = stream_fused_to_zarr(sync.tiles, sync.signs, sync.offsets, umbilicus_fn,
                              cfg=WSMFusionConfig(enable_screened_poisson=False))
 ```
 
+#### Opting into overlapping chunks
+
+Use `WSMSyncConfig.strong_preset()` for the sync call above and
+`WSMFusionConfig.strong_poisson_preset()` for the stream. Both accept keyword
+overrides. The latter solves with a 24-cell halo around each chunk extended
+by 16 cells, blends the untwisted field with complementary cosine weights,
+then restores the angular term. Setting `chunk_blend_margin=0` retains
+disjoint output chunks. The margin may be at most half the chunk size on
+each axis that has more than one chunk.
+
+The four float64 sums occupy at most
+`32 * min(D, cz + 2 * margin) * H * W` bytes, plus the input tiles,
+worker buffers and Zarr I/O. Start with one worker on a GPU. For Poisson,
+`poisson_device="auto"` selects CUDA when available for solves of at least
+131,072 voxels. Use `"cpu"` for float64 CPU solves or `"cuda"` to require
+CUDA. GPU arithmetic defaults to float32 with float64 reductions.
+`poisson_gpu_dtype="float64"` selects double precision throughout.
+
+For coverage-sensitive sampling, pass `mask_uncovered=True` to
+`evaluate_fused_volume`. It returns NaNs outside the grid and, when
+`weight` is present, for queries with an unsupported interpolation corner.
+Positive support can include global infill.
+
 #### Reproducing the benchmark
 
 Run from the repository root. Fresh inference requires CUDA, the public Atlas v14 WSM v3 checkpoint and network access for CT data, reference segments, umbilicus geometry and the HF comparison. The runner includes its reference stitcher and scoring helpers.
@@ -124,7 +187,7 @@ python3 scripts/benchmark_wsm_v42_two_scrolls.py --scroll both \
 python3 scripts/render_v42_plates.py --data-dir v42_two_scroll_out --assets-dir v42_two_scroll_out/plates
 ```
 
-For an offline CPU replay with existing PHerc0139 predictions, supply the original cache (`cache_meta.json`, `tiles/`, `wsm_store/`, `wsm_normals.npz`, the umbilicus JSON and `ct_vis_slice.npy`) and local reference directories with `x.tif`, `y.tif` and `z.tif`.
+For an offline CPU replay with existing PHerc0139 or PHerc0800 predictions, supply the original cache (`cache_meta.json`, `tiles/`, `wsm_store/`, `wsm_normals.npz`, the umbilicus JSON and `ct_vis_slice.npy`) and local reference directories with `x.tif`, `y.tif` and `z.tif`.
 
 ```bash
 python3 scripts/benchmark_wsm_v42_two_scrolls.py --scroll PHerc0139 \
@@ -132,7 +195,12 @@ python3 scripts/benchmark_wsm_v42_two_scrolls.py --scroll PHerc0139 \
   --skip-hf --output-dir v42_offline
 ```
 
-The standard run scores four fusion configurations per scroll. Add `--strong-anchor-only --screening-length 12` to evaluate the strong-grounding preset (`anchor_sigma=0.002`, `60` IRLS passes, `enable_octant_split=False`, `screening_length_cells=12`, `halo_cells=24`, `poisson_cg_iters=60`) in `strong_anchor_12/` — explored on `PHerc0139` (`37/37` wins, `0.4112 w`) and verified frozen/blind on `PHerc0800` (`6/6` wins, `0.1872 w`, CI `[-0.0190, -0.0048]`, `-29.4%` matched seam). Library defaults remain conservative (`anchor_sigma=0.20`, `enable_octant_split=False`, `enable_screened_poisson=False`). On CPU, `--workers N` lets up to N chunks compute concurrently while Zarr writes stay serial (default `1` worker).
+For the overlapping Poisson arm, add `--strong-anchor-only --screening-length 12 --chunk-blend-margin 16 --poisson-device cpu --workers 8`.
+Use separate output directories when comparing margins. The benchmark uses
+`chunk_shape=(64, 384, 384)` and `poisson_tol=1e-4`. Pass those overrides
+to `strong_poisson_preset` to use the same grid and tolerance in Python.
+
+The standard run scores four fusion configurations per scroll. Add `--strong-anchor-only --screening-length 12` to evaluate the strong-grounding preset (`anchor_sigma=0.002`, `60` IRLS passes, `enable_octant_split=False`, `screening_length_cells=12`, `halo_cells=24`, `poisson_cg_iters=60`) in `strong_anchor_12/` — explored on `PHerc0139` (`37/37` wins, `0.4112 w`) and verified frozen (zero retuning) on `PHerc0800` (`6/6` wins, `0.1872 w`, CI `[-0.0190, -0.0048]`, `-29.4%` matched seam). Library defaults remain conservative (`anchor_sigma=0.20`, `enable_octant_split=False`, `enable_screened_poisson=False`). On CPU, `--workers N` lets up to N chunks compute concurrently while Zarr writes stay serial (default `1` worker).
 
 Use `paired_vs_upstream_cut` for common finite points before connected-component selection, `matched_mid_z_seam` for shared foreground covered at the center and all six neighbors, and `segments` for each method's own coverage. The pooled ray score now includes adjacent and five-interval pairs. The branch audit requires foreground on both sides. The HF reader samples exported vertices at `4*i` on level 2. These changes intentionally affect reproduction of historical diagnostics.
 
@@ -148,9 +216,9 @@ Set `Z Y X` to the full CT dimensions at level 0. The import reads the selected 
 
 - **Streaming VC3D OME-Zarr Pyramids (6 scrolls, `v4/` + `v3.0`, zero full download):** [`mevlanayalcin/vesuvius-windsync-scrolls`](https://huggingface.co/datasets/mevlanayalcin/vesuvius-windsync-scrolls)
 - **Key Limitations & Trade-Offs (stated plainly):**
-  - **Strong-grounding preset provenance & conservative defaults:** The `Strong + l=12` preset (`P0 global + anchor_sigma=0.002 + 60 IRLS + split=False + Poisson l=12, halo=24`) was selected on `PHerc0139` (`37/37` paired wins, `0.4112 w` / `77.78%`) and validated **blind/frozen (zero retuning)** on `PHerc0800` (`6/6` paired wins, `0.1872 w` / `95.26%`, 95% CI `[-0.0190, -0.0048]`, `-29.4%` matched seam). Conservative library defaults (`anchor_sigma=0.20`, `enable_octant_split=False`, `enable_screened_poisson=False`) remain unchanged for backward compatibility; without `Strong + l=12`, the default `sigma=0.20` unpolished fusion loses to upstream on dense `PHerc0800` (`0.2390` vs `0.1932 w`, `0/6` paired), and `enable_octant_split=True` over-splits `731/859` (`85%`) sparse `PHerc0139` tiles (`0.5584 w`, `14/37` wins).
-  - **Screened Poisson ray-MAE & cross-chunk interface trade-off:** Screened Poisson reduces matched mid-z seam `p95` below upstream on both scrolls (`-29.4%` on `PHerc0800`, `-10.8%` on `PHerc0139`) while keeping unit ray slope (`1.0017` / `0.9986`), at the cost of a small increase in adjacent-ray `k=1` MAE (`0.0199 -> 0.0301 w` on `PHerc0800`; `0.0232 -> 0.0347 w` on `PHerc0139`; unpolished `v42_strong_anchor` preserves `k=1 MAE = 0.0225 w` on both scrolls). Cross-chunk interface discontinuities across independent chunks remain nonzero (`PHerc0139` `Strong + l=12` cut `p95`: `Z = 0.0060` vs `0.0020` controls, `Y = 0.0178` vs `0.0068`, `X = 0.0185` vs `0.0060`) — streaming chunked fusion reduces seams but is not strictly seamless across chunk boundaries.
-  - **Wall-clock, memory & downstream ink scope:** Controlled single-chunk EPYC profiling shows our optimized CPU fusion is **`3.42×` faster** (`7.49s -> 2.19s`, `tracemalloc 866 -> 554 MB` for `(64, 384, 384)` plain) and **`3.20×` faster with CPU Poisson** (`42.03s -> 13.14s`) at **`65.4%` lower peak memory (`4,311 -> 1,490 MB`**, bit-identical across all `554M` voxels). On 8-worker EPYC CPU, unanchored plain streaming fusion takes `12.8s` (`PHerc0800`) / `17.0s` (`PHerc0139`) fuse-only (`37.7s` / `51.5s` end-to-end including sync) vs `12.9s` / `17.6s` for upstream's dense in-memory stitcher, whereas full `Strong + l=12` (`sync 27.5s + fuse 145.2s = 172.7s` on `PHerc0800`; `39.4s + 203.1s = 242.5s` on `PHerc0139`) remains slower than single-pass dense stitching (`14.3–22.3 GB` full benchmark process RSS [`14,302.5 MB` on `PHerc0800`, `22,288.2 MB` on `PHerc0139`] because the harness holds all comparison arrays). Downstream `fit_spiral.py` `32 µm` ink effect of `v4.2` fields and CUDA GPU timings of the optimized Poisson stencil have not yet been measured end-to-end.
+  - **Strong-grounding preset provenance & conservative defaults:** The `Strong + l=12` preset (`P0 global + anchor_sigma=0.002 + 60 IRLS + split=False + Poisson l=12, halo=24`) was selected on `PHerc0139` (`37/37` paired wins, `0.4112 w` / `77.78%`) and validated **frozen (zero retuning)** on `PHerc0800` (`6/6` paired wins, `0.1872 w` / `95.26%`, 95% CI `[-0.0190, -0.0048]`, `-29.4%` matched seam). Conservative library defaults (`anchor_sigma=0.20`, `enable_octant_split=False`, `enable_screened_poisson=False`) remain unchanged for backward compatibility; without `Strong + l=12`, the default `sigma=0.20` unpolished fusion loses to upstream on dense `PHerc0800` (`0.2390` vs `0.1932 w`, `0/6` paired), and `enable_octant_split=True` over-splits `731/859` (`85%`) sparse `PHerc0139` tiles (`0.5584 w`, `14/37` wins).
+  - **Screened Poisson ray-MAE & cross-chunk interface trade-off (`v4.2.0`):** Screened Poisson reduces matched mid-z seam `p95` below upstream on both scrolls (`-29.4%` on `PHerc0800`, `-10.8%` on `PHerc0139`) while keeping unit ray slope (`1.0017` / `0.9986`), at the cost of a small increase in adjacent-ray `k=1` MAE (`0.0199 -> 0.0301 w` on `PHerc0800`; `0.0232 -> 0.0347 w` on `PHerc0139`; unpolished `v42_strong_anchor` preserves `k=1 MAE = 0.0225 w` on both scrolls). With disjoint chunks (`margin=0`), cross-chunk interface discontinuities remained nonzero (`PHerc0139` `Strong + l=12` cut `p95`: `Z = 0.0060` vs `0.0020` controls, `Y = 0.0178` vs `0.0068`, `X = 0.0185` vs `0.0060`) — eliminated in `v4.3.0` via `chunk_blend_margin=16` (see Section 1).
+  - **Wall-clock, memory & downstream ink scope (`v4.2.0` -> `v4.3.0`):** Controlled single-chunk EPYC profiling shows our optimized CPU fusion is **`3.42×` faster** (`7.49s -> 2.19s`, `tracemalloc 866 -> 554 MB` for `(64, 384, 384)` plain) and **`3.20×` faster with CPU Poisson** (`42.03s -> 13.14s`) at **`65.4%` lower peak memory (`4,311 -> 1,490 MB`**, bit-identical across all `554M` voxels). On 8-worker EPYC CPU, unanchored plain streaming fusion takes `12.8s` (`PHerc0800`) / `17.0s` (`PHerc0139`) fuse-only (`37.7s` / `51.5s` end-to-end including sync) vs `12.9s` / `17.6s` for upstream's dense in-memory stitcher, whereas full `Strong + l=12` (`sync 27.5s + fuse 145.2s = 172.7s` on `PHerc0800`; `39.4s + 203.1s = 242.5s` on `PHerc0139`) remains slower than single-pass dense stitching (`14.3–22.3 GB` full benchmark process RSS [`14,302.5 MB` on `PHerc0800`, `22,288.2 MB` on `PHerc0139`] because the harness holds all comparison arrays). *(Both CUDA GPU Poisson timings and downstream `PHerc0332` `fit_spiral.py` + `32 µm` `Dataset001_Ink` benchmarks have since been measured live in `v4.3.0`; see Section 1.)*
   - **Minor numerical changes vs `v4.1.0` & open scroll trade-offs:** `aniso_v4.py` now honours caller `FieldConfig` (`min_spacing`/`max_spacing`/`min_abs_trend`) and uses deterministic per-level pair permutation in Stage-2 refinement; `field.py` stores per-axis defect spacing for new anisotropic fields while preserving legacy lookup for saved fields (`v4.0.0` `5871c30d` and `v4.1.0` `e1d7c4a7` tags remain immutable). In `v4.1.0`, `B3/B4/B6` `beta`/`lambda` variants were compared on the evaluation segments rather than a held-out split, and Pure WSM v3 still underperforms existing full-rank `winding_inference_v2` on `PHerc0332` (`1.2413` vs `1.0222 w`; use Mode A1 `0.9414 / 0.9363 w`). On `v4.0` `PHerc0332` (`2` seeds), `pure` `f05_cens` dips `43.25% -> 41.96%` while jumps drop `-11.4%` (`5.170 -> 4.579 /1k`); on blind `PHerc0826` (`50/50` ray split, `0` segments), CT alignment improves `5.4×` (`51.85° -> 9.52°`) while held-out single-ray MAE moves `0.1253 -> 0.1483` (`origin_slope 0.9955 -> 0.9365`).
 
 <details>

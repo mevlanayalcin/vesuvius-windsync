@@ -40,6 +40,13 @@ __all__ = [
 ]
 
 
+def _validate_poisson_options(device: str, gpu_dtype: str) -> None:
+    if device not in ("auto", "cpu", "cuda"):
+        raise ValueError("poisson_device must be 'auto', 'cpu' or 'cuda'")
+    if gpu_dtype not in ("float32", "float64"):
+        raise ValueError("poisson_gpu_dtype must be 'float32' or 'float64'")
+
+
 @dataclass(frozen=True)
 class WSMFusionConfig:
     """Configuration for chunked fusion, seam polish, and streaming."""
@@ -55,6 +62,23 @@ class WSMFusionConfig:
     poisson_tol: float = 1e-5
     halo_cells: int = 24
     chunk_shape: tuple[int, int, int] = (64, 256, 256)
+    poisson_device: str = "auto"
+    poisson_gpu_dtype: str = "float32"
+    chunk_blend_margin: int = 0
+
+    def __post_init__(self) -> None:
+        _validate_poisson_options(self.poisson_device, self.poisson_gpu_dtype)
+        if integer_index(self.chunk_blend_margin) < 0:
+            raise ValueError("chunk_blend_margin must be nonnegative")
+
+    @classmethod
+    def strong_poisson_preset(cls, **overrides) -> WSMFusionConfig:
+        """Polish a strong-anchor solution with 12-cell screening and overlapping chunks."""
+        options = dict(
+            enable_screened_poisson=True, screening_length_cells=12.0,
+            halo_cells=24, poisson_cg_iters=60, chunk_blend_margin=16, poisson_device="auto",
+        )
+        return cls(**{**options, **overrides})
 
 
 def _umb_rows(umbilicus_fn: Callable[[Any], np.ndarray], z_vals: np.ndarray) -> np.ndarray:
@@ -369,6 +393,105 @@ def _global_field_arrays(
     return out
 
 
+def _poisson_use_cuda(device: str, n_voxels: int) -> bool:
+    if device == "cpu" or (device == "auto" and n_voxels < 131_072):
+        return False
+    try:
+        import torch
+        available = torch.cuda.is_available()
+    except Exception as exc:
+        if device == "cuda":
+            raise RuntimeError("CUDA is unavailable for screened Poisson") from exc
+        return False
+    if device == "cuda" and not available:
+        raise RuntimeError("CUDA is unavailable for screened Poisson")
+    return available
+
+
+def _screened_poisson_cuda(
+    u: np.ndarray,
+    grad: np.ndarray,
+    valid: np.ndarray,
+    step: np.ndarray,
+    kappa: float,
+    n_cg_iters: int,
+    tol: float,
+    gpu_dtype: str,
+) -> np.ndarray:
+    """CUDA stencil with five dense work arrays and optional boolean edge masks."""
+    import torch
+
+    dev = torch.device("cuda")
+    dtype = torch.float64 if gpu_dtype == "float64" else torch.float32
+    with torch.no_grad():
+        vt = None if np.all(valid) else torch.as_tensor(np.ascontiguousarray(valid), device=dev)
+        x = torch.as_tensor(np.where(valid, u, 0.0), device=dev, dtype=dtype)
+        rhs = x * kappa
+        tmp = torch.empty_like(x)
+        edges = []
+        for axis, h in enumerate(step):
+            if x.shape[axis] < 2:
+                continue
+            lo = (slice(None),) * axis + (slice(None, -1),)
+            hi = (slice(None),) * axis + (slice(1, None),)
+            blocked = None if vt is None else ~(vt[lo] & vt[hi])
+            edges.append((lo, hi, blocked))
+            # Only one gradient component needs to be resident at a time.
+            g = torch.as_tensor(np.ascontiguousarray(grad[axis]), device=dev, dtype=dtype)
+            diff = tmp[lo]
+            torch.add(g[lo], g[hi], out=diff)
+            diff.mul_(0.5 * float(h))
+            if blocked is not None:
+                diff.masked_fill_(blocked, 0.0)
+            rhs[lo].sub_(diff)
+            rhs[hi].add_(diff)
+            del g
+        del vt
+
+        ap = torch.empty_like(x)
+
+        def apply_a(vec: torch.Tensor) -> None:
+            torch.mul(vec, kappa, out=ap)
+            for lo, hi, blocked in edges:
+                diff = tmp[lo]
+                torch.sub(vec[hi], vec[lo], out=diff)
+                if blocked is not None:
+                    diff.masked_fill_(blocked, 0.0)
+                ap[lo].sub_(diff)
+                ap[hi].add_(diff)
+
+        def dot(lhs: torch.Tensor, rhs: torch.Tensor) -> float:
+            # Accumulate in float64 without materializing double-precision operands.
+            torch.mul(lhs, rhs, out=tmp)
+            return float(torch.sum(tmp, dtype=torch.float64).item())
+
+        b_norm = max(math.sqrt(dot(rhs, rhs)), 1e-12)
+        tol_abs = float(tol) * b_norm
+        apply_a(x)
+        r = rhs.sub_(ap)
+        p = r.clone()
+        rs_old = dot(r, r)
+        for _ in range(max(1, int(n_cg_iters))):
+            if math.sqrt(max(rs_old, 0.0)) <= tol_abs:
+                break
+            apply_a(p)
+            denom = dot(p, ap)
+            if denom <= 1e-30:
+                break
+            alpha = rs_old / denom
+            x.add_(p, alpha=alpha)
+            r.sub_(ap, alpha=alpha)
+            rs_new = dot(r, r)
+            if math.sqrt(max(rs_new, 0.0)) <= tol_abs:
+                break
+            p.mul_(rs_new / max(rs_old, 1e-30)).add_(r)
+            rs_old = rs_new
+
+        out = x.cpu().numpy().astype(np.float64, copy=False)
+    np.copyto(out, u, where=~valid)
+    return out
+
+
 def screened_poisson_polish_chunk(
     u_blend: np.ndarray,
     grad_psi_blend: np.ndarray,
@@ -378,112 +501,33 @@ def screened_poisson_polish_chunk(
     screening_length_cells: float = 8.0,
     n_cg_iters: int = 60,
     tol: float = 1e-5,
+    device: str = "auto",
+    gpu_dtype: str = "float32",
 ) -> np.ndarray:
-    """Screened Poisson seam polish via matrix-free 3D-stencil CG (auto-GPU via PyTorch when available).
+    """Screened Poisson seam polish via matrix-free 3D-stencil CG.
 
     Minimizes ``sum_{e=(p,q) valid} ((w_q - w_p) - g_pq)^2 + kappa * sum_p (w_p - u_blend_p)^2``
     with ``kappa = 1 / l^2`` and ``g_pq = step[axis] * 0.5 * (grad_p + grad_q)``.
+
+    ``device="auto"`` chooses CUDA at 131,072 voxels or more when available.
+    ``"cpu"`` always uses float64. Explicit ``"cuda"`` requires CUDA and uses
+    ``gpu_dtype`` (float32 or float64) with float64 reductions.
     """
 
-    u = np.asarray(u_blend, dtype=np.float32)
-    grad = np.asarray(grad_psi_blend, dtype=np.float32)
+    _validate_poisson_options(device, gpu_dtype)
+    u = np.asarray(u_blend)
+    grad = np.asarray(grad_psi_blend)
     valid = np.asarray(valid_mask, dtype=bool)
     step_arr = np.asarray(step_zyx, dtype=np.float64).reshape(3)
     if u.ndim != 3 or grad.shape != (3,) + u.shape or valid.shape != u.shape:
         raise ValueError("screened_poisson_polish_chunk expects 3D u_blend of shape (D,H,W) and grad of shape (3,D,H,W)")
+    use_gpu = _poisson_use_cuda(device, u.size)
     if not np.any(valid):
         return np.asarray(u_blend, dtype=np.float64).copy()
 
     kappa = 1.0 / max(float(screening_length_cells) ** 2, 1e-12)
-    sz, sy, sx = float(step_arr[0]), float(step_arr[1]), float(step_arr[2])
-
-    # Vectorized GPU 3D-stencil CG path for large chunks when CUDA is available.
-    use_gpu = False
-    if u.size >= 131_072:
-        try:
-            import torch
-            if torch.cuda.is_available():
-                use_gpu = True
-        except Exception:
-            use_gpu = False
-
     if use_gpu:
-        import torch
-
-        dev = torch.device("cuda")
-        with torch.no_grad():
-            vt = torch.from_numpy(valid).to(dev)
-            vf = vt.to(torch.float32)
-            x = torch.from_numpy(np.where(valid, u, 0.0)).to(dev, dtype=torch.float32)
-            g0 = torch.from_numpy(grad[0]).to(dev, dtype=torch.float32)
-            g1 = torch.from_numpy(grad[1]).to(dev, dtype=torch.float32)
-            g2 = torch.from_numpy(grad[2]).to(dev, dtype=torch.float32)
-
-            mz = (vt[:-1, :, :] & vt[1:, :, :]).to(torch.float32) if u.shape[0] > 1 else None
-            my = (vt[:, :-1, :] & vt[:, 1:, :]).to(torch.float32) if u.shape[1] > 1 else None
-            mx = (vt[:, :, :-1] & vt[:, :, 1:]).to(torch.float32) if u.shape[2] > 1 else None
-
-            b = float(kappa) * vf * x
-            if mz is not None:
-                gz_e = (0.5 * sz) * (g0[:-1, :, :] + g0[1:, :, :]) * mz
-                b[:-1, :, :] -= gz_e
-                b[1:, :, :] += gz_e
-                del gz_e
-            if my is not None:
-                gy_e = (0.5 * sy) * (g1[:, :-1, :] + g1[:, 1:, :]) * my
-                b[:, :-1, :] -= gy_e
-                b[:, 1:, :] += gy_e
-                del gy_e
-            if mx is not None:
-                gx_e = (0.5 * sx) * (g2[:, :, :-1] + g2[:, :, 1:]) * mx
-                b[:, :, :-1] -= gx_e
-                b[:, :, 1:] += gx_e
-                del gx_e
-            b *= vf
-            del g0, g1, g2
-
-            def apply_a_gpu(vec: "torch.Tensor") -> "torch.Tensor":
-                out_t = float(kappa) * vf * vec
-                if mz is not None:
-                    d = (vec[1:, :, :] - vec[:-1, :, :]) * mz
-                    out_t[:-1, :, :] -= d
-                    out_t[1:, :, :] += d
-                if my is not None:
-                    d = (vec[:, 1:, :] - vec[:, :-1, :]) * my
-                    out_t[:, :-1, :] -= d
-                    out_t[:, 1:, :] += d
-                if mx is not None:
-                    d = (vec[:, :, 1:] - vec[:, :, :-1]) * mx
-                    out_t[:, :, :-1] -= d
-                    out_t[:, :, 1:] += d
-                return out_t * vf
-
-            r = b - apply_a_gpu(x)
-            p = r.clone()
-            rs_old = float(torch.sum(r.double() * r.double()).item())
-            b_norm = max(math.sqrt(float(torch.sum(b.double() * b.double()).item())), 1e-12)
-            tol_abs = float(tol) * b_norm
-            for _ in range(max(1, int(n_cg_iters))):
-                if math.sqrt(max(rs_old, 0.0)) <= tol_abs:
-                    break
-                ap = apply_a_gpu(p)
-                denom = float(torch.sum(p.double() * ap.double()).item())
-                if denom <= 1e-30:
-                    break
-                alpha = rs_old / denom
-                x.add_(p, alpha=alpha)
-                r.sub_(ap, alpha=alpha)
-                rs_new = float(torch.sum(r.double() * r.double()).item())
-                if math.sqrt(max(rs_new, 0.0)) <= tol_abs:
-                    break
-                p.mul_(rs_new / max(rs_old, 1e-30)).add_(r)
-                rs_old = rs_new
-
-            sol_np = x.cpu().numpy().astype(np.float64)
-            del vt, vf, x, b, r, p, mz, my, mx
-        out = u.astype(np.float64, copy=True)
-        out[valid] = sol_np[valid]
-        return out
+        return _screened_poisson_cuda(u, grad, valid, step_arr, kappa, n_cg_iters, tol, gpu_dtype)
 
     # Keep the float64 CPU stencil and reduction order. Invalid voxels stay zero
     # throughout CG, so multiplying by a dense float mask is unnecessary.
@@ -662,6 +706,8 @@ def fuse_untwisted_chunk(
             screening_length_cells=float(c.screening_length_cells),
             n_cg_iters=int(c.poisson_cg_iters),
             tol=float(c.poisson_tol),
+            device=c.poisson_device,
+            gpu_dtype=c.poisson_gpu_dtype,
         ).astype(np.float32)
     else:
         polished = u_pad
@@ -707,8 +753,14 @@ def evaluate_fused_volume(
     umbilicus_fn: Callable[[Any], np.ndarray],
     *,
     s_theta: float,
+    mask_uncovered: bool = False,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Trilinearly evaluate ``(w_total, u_tilde, theta)`` from a fused chunk/volume dict."""
+    """Trilinearly evaluate ``(w_total, u_tilde, theta)`` from a fused chunk/volume dict.
+
+    By default points outside the grid sample the nearest edge. With
+    ``mask_uncovered=True`` all three outputs are NaN outside the grid or if
+    any interpolation corner has nonpositive or nonfinite weight.
+    """
 
     pts = np.asarray(pts_zyx, dtype=np.float64).reshape(-1, 3)
     u_raw = np.asarray(fused["u_tilde"])
@@ -717,11 +769,32 @@ def evaluate_fused_volume(
     step = np.asarray(fused["step_zyx"], dtype=np.float64).reshape(3)
     idx = (pts - origin[None, :]) / step[None, :]
     shape_idx = np.asarray(u_arr.shape, dtype=np.float64) - 1.0
-    idx = np.clip(idx, 0.0, shape_idx)
+    if mask_uncovered:
+        valid = np.all((idx >= 0.0) & (idx <= shape_idx), axis=1)
+        idx[~valid] = 0.0
+        if "weight" in fused:
+            weight = fused["weight"]
+            if weight.shape != u_arr.shape:
+                raise ValueError("weight and u_tilde must have the same shape")
+            lo = np.floor(idx).astype(np.intp)
+            hi = np.minimum(lo + 1, np.asarray(u_arr.shape) - 1)
+            # Positive corners guarantee a positive trilinear interpolant.
+            # Gather only the queried corners, even for a large volume.
+            for corner in product(*zip(lo.T, hi.T)):
+                w = weight[corner]
+                valid &= np.isfinite(w) & (w > 0)
+        # Bounds-checked umbilicus functions must see only supported points.
+        pts, idx = pts[valid], idx[valid]
+    else:
+        idx = np.clip(idx, 0.0, shape_idx)
     vals = map_coordinates(u_arr, [idx[:, 0], idx[:, 1], idx[:, 2]], order=1, mode="nearest").astype(np.float64)
     umb = _umb_rows(umbilicus_fn, pts[:, 0])
     theta = np.arctan2(pts[:, 1] - umb[:, 0], pts[:, 2] - umb[:, 1])
     w_total = vals + float(s_theta) * theta / (2.0 * math.pi)
+    if mask_uncovered:
+        out = np.full((3, valid.size), np.nan)
+        out[:, valid] = w_total, vals, theta
+        return out[0], out[1], out[2]
     return w_total, vals, theta
 
 
@@ -815,14 +888,23 @@ def _chunk_tile_index(
     step: np.ndarray,
     chunk_shape: tuple[int, int, int],
     halo: int,
+    *,
+    margin: int = 0,
+    slab_start: int | None = None,
 ) -> dict[tuple[int, int, int], list[int]]:
-    """Index tile bounds against the padded output grid in original summation order."""
-    starts = [np.arange(0, n, c) for n, c in zip(shape, chunk_shape)]
-    chunk_lo = [origin[a] + starts[a] * step[a] - halo * step[a] for a in range(3)]
-    chunk_hi = [
-        chunk_lo[a] + (np.minimum(chunk_shape[a], shape[a] - starts[a]) + 2 * halo - 1) * step[a]
-        for a in range(3)
+    """Index the clamped blend boxes plus Poisson halo in tile summation order."""
+    starts = [
+        np.array([slab_start]) if a == 0 and slab_start is not None else np.arange(0, n, c)
+        for a, (n, c) in enumerate(zip(shape, chunk_shape))
     ]
+    # The blend margin stops at the volume edge. The solve halo extends past it.
+    chunk_lo, chunk_hi = [], []
+    for a, start in enumerate(starts):
+        lo = np.maximum(0, start - margin)
+        hi = np.minimum(shape[a], start + chunk_shape[a] + margin)
+        chunk_lo.append(origin[a] + lo * step[a] - halo * step[a])
+        chunk_hi.append(chunk_lo[a] + (hi - lo + 2 * halo - 1) * step[a])
+    z_index = 0 if slab_start is None else slab_start // chunk_shape[0]
     index: dict[tuple[int, int, int], list[int]] = {}
     for i, tile in enumerate(tiles):
         lo = np.asarray(tile.origin_zyx, dtype=np.float64).reshape(3)
@@ -834,8 +916,8 @@ def _chunk_tile_index(
             )
             for a in range(3)
         ]
-        for key in product(*ranges):
-            index.setdefault(key, []).append(i)
+        for z, y, x in product(*ranges):
+            index.setdefault((z + z_index, y, x), []).append(i)
     return index
 
 
@@ -851,6 +933,85 @@ def _ordered_chunks(fn: Callable, starts, workers: int):
             pending.append(pool.submit(fn, pos))
         while pending:
             yield pending.popleft().result()
+
+
+def _blend_axis_weights(start: int, stop: int, size: int, margin: int) -> np.ndarray:
+    """Raised-cosine weights on a clamped, margin-extended logical interval."""
+    lo, hi = max(0, start - margin), min(size, stop + margin)
+    weights = np.ones(hi - lo, dtype=np.float64)
+    if not margin or (start == 0 and stop == size):
+        return weights
+    ramp = np.sin((np.arange(2 * margin) + 0.5) * (math.pi / (4 * margin))) ** 2
+    if start > 0:
+        weights[:2 * margin] = ramp[:hi - lo]
+    if stop < size:
+        # A short last chunk can truncate both ramps at the same physical edge.
+        n = hi - (stop - margin)
+        weights[-n:] = 1.0 - ramp[:n]
+    return weights
+
+
+def _accumulate_blend(
+    slab: tuple[np.ndarray, ...],
+    logical: tuple[slice, ...],
+    shape: tuple[int, ...],
+    margin: int,
+    fused: dict[str, np.ndarray],
+) -> None:
+    """Add a solved extended chunk to four sums on the current Z slab."""
+    wz, wy, wx = (
+        _blend_axis_weights(s.start, s.stop, size, margin)
+        for s, size in zip(logical, shape)
+    )
+    ys, xs = (
+        slice(max(0, s.start - margin), min(size, s.stop + margin))
+        for s, size in zip(logical[1:], shape[1:])
+    )
+    num_u, den_u, num_seam, num_w = (a[:len(wz), ys, xs] for a in slab)
+    window = wz[:, None, None] * wy[None, :, None] * wx[None, None, :]
+    num_w += window * fused["weight"]
+    window[fused["weight"] <= 0] = 0.0
+    den_u += window
+    num_u += window * fused["u_tilde"]
+    num_seam += window * fused["seam_grad_mag"]
+
+
+def _finalize_blend(
+    slab: tuple[np.ndarray, ...],
+    z_start: int,
+    z_stop: int,
+    chunk_shape: tuple[int, ...],
+    origin: np.ndarray,
+    step: np.ndarray,
+    umbilicus_fn: Callable[[Any], np.ndarray],
+    s_theta: float,
+):
+    """Normalize completed planes and retwist the stored float32 field in bounded blocks."""
+    _, height, width = slab[0].shape
+    cz, cy, cx = chunk_shape
+    for z0 in range(z_start, z_stop, cz):
+        z1 = min(z0 + cz, z_stop)
+        umb = _umb_rows(umbilicus_fn, origin[0] + np.arange(z0, z1) * step[0])
+        zs = slice(z0 - z_start, z1 - z_start)
+        for y0 in range(0, height, cy):
+            ys = slice(y0, min(y0 + cy, height))
+            y = origin[1] + np.arange(ys.start, ys.stop) * step[1]
+            for x0 in range(0, width, cx):
+                xs = slice(x0, min(x0 + cx, width))
+                x = origin[2] + np.arange(xs.start, xs.stop) * step[2]
+                u, den, seam, weight = (a[zs, ys, xs] for a in slab)
+                covered = den > 0
+                # Zero support leaves both zero-initialized numerators unchanged.
+                np.divide(u, den, out=u, where=covered)
+                np.divide(seam, den, out=seam, where=covered)
+                u32 = u.astype(np.float32)
+                theta = np.arctan2(y[None, :, None] - umb[:, 0, None, None],
+                                   x[None, None, :] - umb[:, 1, None, None])
+                total = u32 + float(s_theta) * theta / (2.0 * math.pi)
+                yield (slice(z0, z1), ys, xs), {
+                    "u_tilde": u32, "w_total": total.astype(np.float32),
+                    "weight": weight.astype(np.float32), "seam_grad_mag": seam.astype(np.float32),
+                }
 
 
 def stream_fused_to_zarr(
@@ -875,6 +1036,8 @@ def stream_fused_to_zarr(
     the umbilicus callback must support concurrent reads. Budget one chunk
     workspace per worker, including its halo. Zarr writes remain serial and
     deterministic. Use one worker on GPU to keep device memory bounded.
+    Blending additionally needs four float64 accumulators spanning at most
+    chunk_shape[0] + 2 * chunk_blend_margin planes, independent of volume depth.
     """
 
     import zarr
@@ -890,6 +1053,9 @@ def stream_fused_to_zarr(
     if (len(shape) != 3 or len(chunk_shape) != 3 or min(shape + chunk_shape) < 1
             or not np.isfinite(origin).all() or not np.isfinite(step).all() or np.any(step <= 0)):
         raise ValueError("fusion requires a finite origin and positive 3D grid, chunk shape and step")
+    margin = integer_index(c.chunk_blend_margin)
+    if any(2 * margin > cs and n > cs for n, cs in zip(shape, chunk_shape)):
+        raise ValueError("2 * chunk_blend_margin must not exceed chunk_shape on any split axis")
     root = zarr.open_group(str(out_zarr_path), mode="w")
     chunks_clamped = tuple(min(cs, s) for cs, s in zip(chunk_shape, shape))
 
@@ -914,20 +1080,24 @@ def stream_fused_to_zarr(
         resolved_theta_refs.append(ref)
         crosses_flags.append(crosses)
     halo = max(0, int(c.halo_cells)) if c.enable_screened_poisson else 0
-    index = _chunk_tile_index(tiles, origin, shape, step, chunk_shape, halo)
     signs_arr = np.asarray(signs, dtype=np.int64)
     offsets_arr = np.asarray(offsets, dtype=np.float64)
     peak_tiles = 0
     seam_vals: list[np.ndarray] = []
     n_chunks = 0
     cz, cy, cx = chunk_shape
+    index: dict[tuple[int, int, int], list[int]]
 
     def compute(pos: tuple[int, int, int]):
         z0, y0, x0 = pos
         z1, y1, x1 = min(z0 + cz, shape[0]), min(y0 + cy, shape[1]), min(x0 + cx, shape[2])
+        sl = (slice(z0, z1), slice(y0, y1), slice(x0, x1))
+        candidates = index.get((z0 // cz, y0 // cy, x0 // cx), [])
+        if margin:
+            z0, y0, x0 = (max(0, s.start - margin) for s in sl)
+            z1, y1, x1 = (min(n, s.stop + margin) for s, n in zip(sl, shape))
         cshape = (z1 - z0, y1 - y0, x1 - x0)
         corigin = origin + np.array([z0, y0, x0], dtype=np.float64) * step
-        candidates = index.get((z0 // cz, y0 // cy, x0 // cx), [])
         fused = fuse_untwisted_chunk(
             tiles,
             signs_arr,
@@ -943,24 +1113,6 @@ def stream_fused_to_zarr(
             _crosses_flags=crosses_flags,
             _tile_indices=candidates,
         )
-        sl = (slice(z0, z1), slice(y0, y1), slice(x0, x1))
-        return sl, corigin, cshape, candidates, fused
-
-    starts = product(*(range(0, n, size) for n, size in zip(shape, chunk_shape)))
-    for sl, corigin, cshape, candidates, fused in _ordered_chunks(compute, starts, workers):
-        u_arr[sl] = fused["u_tilde"]
-        w_arr[sl] = fused["w_total"]
-        weight_arr[sl] = fused["weight"]
-        seam_arr[sl] = fused["seam_grad_mag"]
-        # Approximate volume quantiles. Preserve the legacy stride exactly
-        # and detach each sample so no dense chunk stays alive.
-        w_pos = np.asarray(fused["weight"]) > 0.0
-        if np.any(w_pos):
-            sv = np.asarray(fused["seam_grad_mag"], dtype=np.float32)[w_pos]
-            if sv.size > 16384:
-                stride_s = max(1, sv.size // 16384)
-                sv = sv[::stride_s].copy()
-            seam_vals.append(sv)
         # Count intersecting tiles cheaply for peak-tile tracking.
         n_int = 0
         chi = corigin + (np.asarray(cshape, dtype=np.float64) - 1.0) * step
@@ -971,8 +1123,66 @@ def stream_fused_to_zarr(
             th = to + (np.asarray(tile.phi.shape, dtype=np.float64) - 1.0) * ts
             if np.all(th >= corigin - 1e-6) and np.all(to <= chi + 1e-6):
                 n_int += 1
-        peak_tiles = max(peak_tiles, n_int)
-        n_chunks += 1
+        return sl, fused, n_int
+
+    def output_chunks():
+        nonlocal index, peak_tiles, n_chunks
+        if not margin:
+            index = _chunk_tile_index(tiles, origin, shape, step, chunk_shape, halo)
+            starts = product(*(range(0, n, size) for n, size in zip(shape, chunk_shape)))
+            for sl, fused, n_int in _ordered_chunks(compute, starts, workers):
+                peak_tiles = max(peak_tiles, n_int)
+                n_chunks += 1
+                yield sl, fused
+                del fused
+            return
+
+        slab_shape = (min(shape[0], cz + 2 * margin), shape[1], shape[2])
+        slab = tuple(np.zeros(slab_shape, dtype=np.float64) for _ in range(4))
+        for z0 in range(0, shape[0], cz):
+            z1 = min(z0 + cz, shape[0])
+            lo, hi = max(0, z0 - margin), min(shape[0], z1 + margin)
+            index = _chunk_tile_index(tiles, origin, shape, step, chunk_shape, halo,
+                                      margin=margin, slab_start=z0)
+            starts = product((z0,), range(0, shape[1], cy), range(0, shape[2], cx))
+            for sl, fused, n_int in _ordered_chunks(compute, starts, workers):
+                peak_tiles = max(peak_tiles, n_int)
+                n_chunks += 1
+                _accumulate_blend(slab, sl, shape, margin, fused)
+                del fused
+            # The next slab starts at z1 - margin. Everything before it is final.
+            stop = z1 if z1 == shape[0] else z1 - margin
+            yield from _finalize_blend(slab, lo, stop, chunk_shape, origin, step,
+                                       umbilicus_fn, s_theta)
+            if stop < hi:
+                keep = hi - stop
+                for buf in slab:
+                    buf[:keep] = buf[stop - lo:hi - lo]
+                    buf[keep:].fill(0.0)
+
+    # Sample at most 2^20 covered voxels across the blended volume. Advance a
+    # single deterministic stride across blocks, even on sparsely covered grids.
+    stride = (math.prod(shape) + (1 << 20) - 1) // (1 << 20)
+    offset = 0
+    for sl, fused in output_chunks():
+        u_arr[sl] = fused["u_tilde"]
+        w_arr[sl] = fused["w_total"]
+        weight_arr[sl] = fused["weight"]
+        seam_arr[sl] = fused["seam_grad_mag"]
+        w_pos = np.asarray(fused["weight"]) > 0.0
+        if np.any(w_pos):
+            sv = np.asarray(fused["seam_grad_mag"], dtype=np.float32)[w_pos]
+            if margin:
+                sample = sv[offset::stride]
+                offset = (offset - sv.size) % stride
+                if sample.size:
+                    seam_vals.append(sample.copy())
+            else:
+                # Preserve the legacy sample stride exactly.
+                if sv.size > 16384:
+                    stride_s = max(1, sv.size // 16384)
+                    sv = sv[::stride_s].copy()
+                seam_vals.append(sv)
         del fused
 
     all_seam = np.concatenate(seam_vals) if seam_vals else np.zeros(1)

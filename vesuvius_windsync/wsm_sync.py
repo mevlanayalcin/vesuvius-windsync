@@ -10,6 +10,7 @@ full 360-degree spiral.
 from __future__ import annotations
 
 import math
+import threading
 from dataclasses import dataclass
 from typing import Any, Callable, Sequence
 
@@ -67,7 +68,7 @@ class WSMSyncConfig:
     irls_iterations: int = 12
     min_overlap_weight: float = 4.0
     umb_exclude_radius: float = 32.0
-    # Opt-in octant splitting: lowers median SEG std on dense slabs (PHerc0800: 0.1932 -> 0.1875 w
+    # Opt-in octant splitting: lowers median SEG std on dense slabs (PHerc0800: 0.1932 -> 0.1876 w
     # with Poisson, paired 2/6 segs), while False preserves overlap bridges across sparse fractured
     # full-360 scrolls (PHerc0139: 34/37 paired wins, 0.5067 w / 72.57%).
     enable_octant_split: bool = False
@@ -75,6 +76,21 @@ class WSMSyncConfig:
     octant_overlap_vox: int = 4
     octant_internal_tie_weight: float = 2.0
     prior_weight: float = 1e-6
+
+    @property
+    def offset_irls_iters(self) -> int:
+        """Alias for the offset solver's existing ``irls_iterations`` option."""
+        return self.irls_iterations
+
+    @classmethod
+    def strong_preset(cls, **overrides) -> WSMSyncConfig:
+        """Use the strong global anchor with 60 offset IRLS iterations."""
+        if "offset_irls_iters" in overrides:
+            if "irls_iterations" in overrides:
+                raise TypeError("specify only one of offset_irls_iters and irls_iterations")
+            overrides["irls_iterations"] = overrides.pop("offset_irls_iters")
+        options = dict(anchor_sigma=0.002, irls_iterations=60, enable_octant_split=False)
+        return cls(**{**options, **overrides})
 
 
 @dataclass
@@ -92,21 +108,23 @@ class WSMSyncResult:
 
 
 _TAPER_CACHE: dict[tuple[tuple[int, int, int], int], np.ndarray] = {}
+_TAPER_LOCK = threading.Lock()
 
 
 def raised_cosine_taper_3d(shape_zyx: tuple[int, int, int], margin: int = 8) -> np.ndarray:
     """Cached 3D separable raised-cosine taper (smoothly ramped over outer ``margin`` voxels; strictly positive)."""
 
     key = (tuple(int(v) for v in shape_zyx), int(margin))
-    cached = _TAPER_CACHE.get(key)
-    if cached is not None:
-        return cached
-    axes = [_taper_axis(int(n), key[1]) for n in key[0]]
-    out = (axes[0][:, None, None] * axes[1][None, :, None] * axes[2][None, None, :]).astype(np.float32)
-    if len(_TAPER_CACHE) > 64:
-        _TAPER_CACHE.clear()
-    _TAPER_CACHE[key] = out
-    return out
+    with _TAPER_LOCK:
+        cached = _TAPER_CACHE.get(key)
+        if cached is not None:
+            return cached
+        axes = [_taper_axis(n, key[1]) for n in key[0]]
+        out = (axes[0][:, None, None] * axes[1][None, :, None] * axes[2][None, None, :]).astype(np.float32)
+        if len(_TAPER_CACHE) > 64:
+            _TAPER_CACHE.clear()
+        _TAPER_CACHE[key] = out
+        return out
 
 
 def _taper_axis(n: int, margin: int) -> np.ndarray:
@@ -1180,12 +1198,17 @@ def synchronize_wsm_tiles(
                 final_edge_res[(i, j)] = max(graph_r, p90_r)
             else:
                 final_edge_res[(i, j)] = graph_r
+        # Only measured global anchors count in wraps. The historical
+        # standardized statistic also includes pins and unanchored zeros.
+        anchored = np.isfinite(anchor_vals) & np.isfinite(anchor_sigmas) & (anchor_sigmas > 0)
+        residual_wraps = np.abs(offsets[anchored] - anchor_vals[anchored])
         offset_stats = {
             "num_edges": int(len(eu)),
             "num_nodes": int(n),
             "edge_residual_abs_median": float(np.median(np.abs(edge_res))) if edge_res.size else 0.0,
             "edge_residual_abs_max": float(np.max(np.abs(edge_res))) if edge_res.size else 0.0,
             "anchor_residual_abs_median": float(np.median(np.abs(anchor_res[np.isfinite(anchor_res)]))) if np.any(np.isfinite(anchor_res)) else 0.0,
+            "anchor_residual_abs_median_wraps": float(np.median(residual_wraps)) if residual_wraps.size else 0.0,
             "num_anchored": int(np.sum(np.isfinite(anchor_vals))),
             "n_umbilicus_excluded": int(n_umb_excluded),
             "offsets": offsets.copy(),

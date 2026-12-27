@@ -730,6 +730,8 @@ def run_scroll_benchmark(
     strong_anchor_only: bool = False,
     workers: int = 1,
     screening_length: int = 8,
+    chunk_blend_margin: int = 0,
+    poisson_device: str = "auto",
     umb,
     segs_all: list[tuple[str, np.ndarray, np.ndarray]],
 ) -> dict[str, Any]:
@@ -1046,6 +1048,8 @@ def run_scroll_benchmark(
             poisson_tol=1e-4,
             halo_cells=2 * screening_length if use_poisson else 0,
             chunk_shape=(64, 384, 384),
+            chunk_blend_margin=chunk_blend_margin if use_poisson else 0,
+            poisson_device=poisson_device if use_poisson else "auto",
         )
         # Stream into a private directory. Never clear an existing user Zarr.
         with tempfile.TemporaryDirectory(dir=work) as temp:
@@ -1110,6 +1114,8 @@ def run_scroll_benchmark(
                 "screening_length_cells": fcfg.screening_length_cells,
                 "poisson_cg_iters": fcfg.poisson_cg_iters,
                 "poisson_tol": fcfg.poisson_tol,
+                "chunk_blend_margin": fcfg.chunk_blend_margin,
+                "poisson_device": fcfg.poisson_device,
             },
             "sync_s": round(sync_s, 2),
             "fuse_s": round(fuse_s, 2),
@@ -1188,10 +1194,14 @@ def main():
     ap.add_argument("--output-dir", type=Path, default=Path("v42_two_scroll_out"))
     inputs = ap.add_mutually_exclusive_group(required=True)
     inputs.add_argument("--checkpoint", type=Path, help="Atlas v14 winding_surface_model_v3.pt for CUDA inference")
-    inputs.add_argument("--cache-dir", type=Path, help="Read-only PHerc0139 directory containing cache_meta.json")
+    inputs.add_argument("--cache-dir", type=Path, help="Read-only tile cache directory containing cache_meta.json")
     ap.add_argument("--segments-dir", type=Path, help="Read-only segment directories for one scroll (no S3 listing)")
     ap.add_argument("--skip-hf", action="store_true", help="Omit the published v4.0 HF comparison")
     ap.add_argument("--workers", type=int, default=1, help="Concurrent fusion chunks (memory grows with workers)")
+    ap.add_argument("--chunk-blend-margin", type=int, default=0,
+                    help="Overlap margin in cells for Poisson arms (default 0, disjoint chunks)")
+    ap.add_argument("--poisson-device", choices=("auto", "cpu", "cuda"), default="auto",
+                    help="Screened Poisson solver device (default auto)")
     ap.add_argument("--strong-anchor-only", action="store_true",
                     help="Replace the four standard arms with the two strong v4.2 anchor ablations")
     ap.add_argument("--screening-length", type=int, choices=(8, 12), default=8,
@@ -1201,6 +1211,8 @@ def main():
         ap.error("--screening-length 12 requires --strong-anchor-only")
     if args.workers < 1:
         ap.error("--workers must be positive")
+    if args.chunk_blend_margin < 0:
+        ap.error("--chunk-blend-margin must be nonnegative")
     if args.cache_dir and args.scroll == "both":
         ap.error("--cache-dir requires a single scroll")
     if args.segments_dir and args.scroll == "both":
@@ -1251,6 +1263,7 @@ def main():
             umb=load_umbilicus(umb_path), segs_all=segments,
             strong_anchor_only=args.strong_anchor_only, workers=args.workers,
             screening_length=args.screening_length,
+            chunk_blend_margin=args.chunk_blend_margin, poisson_device=args.poisson_device,
         )
         gc.collect()
         torch.cuda.empty_cache()
